@@ -1,25 +1,39 @@
-# Final tech stack for v1
+﻿# Final Platform Tech Stack
 
-**TypeScript across the project, Next.js for the workspace, one NestJS API, and PostgreSQL for app data.** Start in a pnpm monorepo and deploy to AWS for the hosted release. Each tool owns its screens, API module, and database tables. Users share a launcher, sign-in, and one API endpoint.
-
-| Layer | Selected technology |
+| Decision | Platform baseline |
 | --- | --- |
-| Language and runtime | TypeScript and Node.js 24 LTS. Use the latest patched 24.x release and pin it consistently in development, CI, and production. [Node.js release schedule](https://nodejs.org/en/about/previous-releases) |
-| Web workspace | React with Next.js App Router and CSS Modules. Use shared components for navigation, tabs, and controls, with each tool owning its screens. |
-| Backend | NestJS modular monolith. Expose a versioned REST API under `/api/v1` and use OpenAPI as the contract for the web app and future desktop client. [OpenAPI Specification](https://spec.openapis.org/oas/latest.html) |
-| Database | PostgreSQL with Drizzle ORM and versioned SQL migrations. Use one database with separate schemas for the platform and each tool. Use Amazon RDS for hosted PostgreSQL. [Drizzle schemas](https://orm.drizzle.team/docs/schemas) · [Amazon RDS for PostgreSQL](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html) |
-| Authentication | Amazon Cognito User Pools with OpenID Connect. Use the authorization code flow with PKCE. Enforce record and file access in the API. [Cognito authorization endpoint](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html) |
-| Dictation | Browser microphone capture, private Amazon S3 for recordings, and Amazon Transcribe batch transcription. A separate Node.js worker uses pg-boss on PostgreSQL to track background jobs. [Amazon Transcribe input modes](https://docs.aws.amazon.com/transcribe/latest/dg/how-input.html) · [pg-boss](https://github.com/timgit/pg-boss) |
-| Repository and local development | Git, pnpm workspaces, Docker Compose for local PostgreSQL, ESLint, and Prettier. |
-| Testing and CI | Vitest for unit and API integration tests, Playwright for browser flows, and GitHub Actions for CI. |
-| Hosted infrastructure | Docker containers on Amazon ECS with Fargate for the web app, API, and worker. Use AWS CDK in TypeScript for infrastructure and CloudWatch for logs and alarms. [ECS with Fargate](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html) |
+| Core stack | **TypeScript, Node.js 24 LTS, React with Next.js App Router, NestJS, and PostgreSQL.** |
+| Architecture | **One web workspace and one versioned backend API.** Build the backend as a modular monolith. Each tool has its own screens, API module, business logic, and tables within the platform. |
+| Repository | **One Git repository with pnpm workspaces.** Start with `apps/web` and `apps/api`. Add shared packages when both applications use them. |
+| Hosting | **AWS for the hosted release.** Start development locally with Docker Compose for PostgreSQL. |
 
-## What makes this an industry-standard setup
+## Application and Data
 
-Use HTTPS and OpenID Connect for sign-in and transport, OpenAPI for the shared API contract, SQL migrations for database changes, and containers for repeatable deployments. The frameworks and AWS services are our implementation choices. The interfaces give us a way to change a provider or add another client without reworking every tool.
+| Layer | Technology | Role |
+| --- | --- | --- |
+| Runtime | TypeScript, Node.js 24 LTS | Use TypeScript across the web app and API. Pin the Node.js version consistently in local development, CI, and production. [Node.js release schedule](https://nodejs.org/en/about/previous-releases) |
+| Web frontend | React, Next.js App Router, CSS Modules | Build the launcher, navigation, and open-app tabs in the shared shell. Give each tool its own route and screen layout. |
+| App catalog | TypeScript registry | Register built-in tools with a stable ID, name, icon, and route. Use the registry to populate the launcher and look up app routes. |
+| Backend | NestJS modules | Keep shared platform services and individual tool logic in separate modules within one deployable API. Access another module's functionality through an explicit interface. |
+| API contract | REST over HTTPS, JSON, OpenAPI | Expose the shared API under `/api/v1`. Keep one documented contract and generate TypeScript client types from it. [OpenAPI Specification](https://spec.openapis.org/oas/latest.html) |
+| Database | PostgreSQL, Amazon RDS for hosted environments | Use one PostgreSQL database with separate schemas for platform data and individual tools. Each module owns its tables. [Amazon RDS for PostgreSQL](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html) |
+| Database access | Drizzle ORM and versioned SQL migrations | Keep schema definitions and migrations in Git. Apply migrations through a controlled deployment step. [Drizzle schemas](https://orm.drizzle.team/docs/schemas) |
+| Identity and access | Amazon Cognito User Pools, OpenID Connect | Provide one sign-in across the workspace using the authorization code flow with PKCE. The API checks permissions and record ownership on protected operations. [Cognito authorization endpoint](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html) |
 
-## What we actually build first
+## Development and Hosting
 
-Start with the workspace shell, sign-in, and Habit Tracker. Add S3, the worker, and Amazon Transcribe when building Dictation. Amazon Transcribe is the v1 provider choice. Before public release, test it with the languages and accents you expect, measure turnaround time on short recordings, and verify that its data handling fits the product.
+| Layer | Technology | Role |
+| --- | --- | --- |
+| Local development | pnpm workspaces, Docker Compose | Run Next.js and NestJS locally and start PostgreSQL through Compose. |
+| Code quality | TypeScript, ESLint, Prettier | Check types, enforce code rules, and format consistently across the repository. |
+| Testing | Vitest, Playwright | Use Vitest for unit and API integration tests against PostgreSQL. Use Playwright for browser flows such as sign-in, navigation, and switching between apps. |
+| Continuous integration | GitHub Actions | Run formatting, lint, type checks, tests, and production builds on pull requests. |
+| Hosted runtime | Docker, Amazon ECS with Fargate | Deploy the web app and API as separate container services. [ECS with Fargate](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html) |
+| Infrastructure and operations | AWS CDK in TypeScript, Amazon CloudWatch | Define infrastructure in code and collect service logs, metrics, and alarms. |
 
-The v1 plan assumes recording and editing in the browser. If system-wide Windows dictation becomes a launch requirement, add an Electron companion that uses the same API and validate the global shortcut and text insertion in your target apps. [Electron global shortcuts](https://www.electronjs.org/docs/latest/api/global-shortcut)
+## Starting Scope
+
+| Decision | What we do |
+| --- | --- |
+| First milestone | Build the shared shell, app registration, sign-in, one API endpoint, and the PostgreSQL migration workflow. Verify routing and access control before implementing individual tools. |
+| Future infrastructure | Choose background jobs, file storage, dedicated search, and additional client runtimes when a platform requirement calls for them. |
