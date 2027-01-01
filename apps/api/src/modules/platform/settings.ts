@@ -52,7 +52,7 @@ export class SettingsService {
   }
 
   async update(actor: string, key: string, next: unknown, revision: number, origin: string | undefined) {
-    if (!Object.hasOwn(registry, key)) throw new NotFoundException('Setting not found.');
+    if (!Object.prototype.hasOwnProperty.call(registry, key)) throw new NotFoundException('Setting not found.');
     const name = key as SettingKey;
     const result = registry[name].schema.safeParse(next);
     if (!result.success) throw new BadRequestException('Invalid value for this setting.');
