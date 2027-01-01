@@ -6,20 +6,20 @@ Build the React workspace in `apps/web` using the [Web Rulebook](07-web-rulebook
 
 | Field | Value |
 | --- | --- |
-| Runbook ID | `ADMIN-RB-01` |
+| Runbook ID | `WEB-RB-01` |
 | Revision and state | Alignment draft 1 · DRAFT |
 | Owner, reviewer and approval date | Record in the applicable approved plan |
 | Execution mode | Pending G3 |
 | Targets | Local, isolated test, staging, and separately authorized production |
-| Sources | [API Rulebook](06-api-rulebook.md), [Web Rulebook](07-web-rulebook.md), [Dblue design system](08-design-system.md), and [folder and deployment rules](05-folder-and-file-structure-rules.md). |
+| Sources | [Web Rulebook](07-web-rulebook.md), [Dblue design system](08-design-system.md), [API Rulebook](06-api-rulebook.md), and [folder rules](05-folder-and-file-structure-rules.md). |
 
 This is a project-specific planning reference under the [root RUNBOOK.md](../RUNBOOK.md). Use its templates and gates to instantiate the approved plan and task ledger. The reference IDs below identify proposed work. Match existing approval records to their exact scope and revision before executing.
 
 ## Objective, scope, and prerequisites
 
-- **In scope** — First-time setup, authorized operator UX, runtime settings, change review, audit, restore, and safe integration diagnostics.
-- **Out of scope** — Unapproved production administration, new role powers, provider credential editing in the browser, and unrelated operator dashboards.
-- **Open prerequisites** — Confirm the first operator, accepted roles and capabilities, approved settings inventory, environment ownership, and restore authority.
+- **In scope** — React workspace, shared UI, shell and tools, browser auth, query queue, cached revisits, lists and forms, and authorized browser integrations.
+- **Out of scope** — New tool product requirements, administration workflows owned by admin, and unsupported behavior inferred from screenshots or placeholder data.
+- **Open prerequisites** — Confirm initial routes, approved sample tool, browser support, provider flags, and the available API contract and settings revisions.
 - **Baseline** — Apply root §4. Inspect existing instructions, Git changes, approved requirements, architecture, relevant code and tests, and environment access. Reconcile existing handoff and ledger records before continuation.
 
 ## Lifecycle and phase index
@@ -34,31 +34,31 @@ This is a project-specific planning reference under the [root RUNBOOK.md](../RUN
 
 The implementation phases below are a planning aid before G3. Use root §8 for qualifying minor changes. Use §§6 and 10 for escalation and resume, and §§12–13 for audits, migration, deployment and recovery.
 
-Use API setup, auth, settings and audit contracts. Coordinate the restricted first-admin UI with API before declaring initialization verified. Share UI and transport with web, then verify settings effect in web without a rebuild. Role grants and live provider sends remain separately gated when required.
+Use the approved API contract and type generation before wiring data. Use fixture-backed UI while integration prerequisites are pending only with documented sequencing. Coordinate shared theme and component ownership with admin. Verify runtime settings and queue behavior against the actual staging API before the release gate.
 
 | Phase | Milestone | Reference tasks | Exit criteria |
 | --- | --- | --- | --- |
-| `ADMIN-PH-00` | `ADMIN-MS-00` | ADMIN-T-001–ADMIN-T-002 | Route and capability ownership is reviewable |
-| `ADMIN-PH-01` | `ADMIN-MS-01` | ADMIN-T-003–ADMIN-T-006 | Admin builds, routes and targets the correct API environment |
-| `ADMIN-PH-02` | `ADMIN-MS-02` | ADMIN-T-007–ADMIN-T-012 | Authorized setup and separate admin sign-in verified |
-| `ADMIN-PH-03` | `ADMIN-MS-03` | ADMIN-T-013–ADMIN-T-018 | Protected shell, overview and cache states are usable |
-| `ADMIN-PH-04` | `ADMIN-MS-04` | ADMIN-T-019–ADMIN-T-024 | Settings registry metadata drives typed permitted controls |
-| `ADMIN-PH-05` | `ADMIN-MS-05` | ADMIN-T-025–ADMIN-T-036 | Save, validation, conflict and runtime propagation are proven |
-| `ADMIN-PH-06` | `ADMIN-MS-06` | ADMIN-T-037–ADMIN-T-042 | Audit visibility, access revocation and authorized restore are verified |
-| `ADMIN-PH-07` | `ADMIN-MS-07` | ADMIN-T-043–ADMIN-T-048 | Diagnostics handle provider faults and setup recovery safely |
-| `ADMIN-PH-08` | `ADMIN-MS-08` | ADMIN-T-049–ADMIN-T-054 | Admin browser, accessibility and deployment evidence is present |
-| `ADMIN-PH-09` | `ADMIN-MS-09` | ADMIN-T-040–ADMIN-T-042, ADMIN-T-046–ADMIN-T-048, ADMIN-T-053–ADMIN-T-054 | Operator can verify or recover an authorized change |
+| `WEB-PH-00` | `WEB-MS-00` | WEB-T-001–WEB-T-006 | Release flows, route families and shared patterns are identified |
+| `WEB-PH-01` | `WEB-MS-01` | WEB-T-003–WEB-T-006 | Vite builds and the development rewrite returns API JSON |
+| `WEB-PH-02` | `WEB-MS-02` | WEB-T-007–WEB-T-012 | Shared theme, controls and skeleton specimen are reviewable |
+| `WEB-PH-03` | `WEB-MS-03` | WEB-T-013–WEB-T-018 | Launcher, tabs, history and deep links pass workspace checks |
+| `WEB-PH-04` | `WEB-MS-04` | WEB-T-019–WEB-T-024 | Staging sign-in, CSRF transport and account cleanup work |
+| `WEB-PH-05` | `WEB-MS-05` | WEB-T-025–WEB-T-030 | Controlled trace proves bounded scheduling and cancellation |
+| `WEB-PH-06` | `WEB-MS-06` | WEB-T-031–WEB-T-036 | Fresh, stale and expired revisits display the intended UI |
+| `WEB-PH-07` | `WEB-MS-07` | WEB-T-037–WEB-T-042 | Projection, scroll loading and mutation recovery are verified |
+| `WEB-PH-08` | `WEB-MS-08` | WEB-T-043–WEB-T-048 | Enabled browser integrations work with permissions and failure states |
+| `WEB-PH-09` | `WEB-MS-09` | WEB-T-049–WEB-T-054 | Browser, accessibility, cache and release evidence is complete |
 
 Treat earlier phase milestones and applicable cross-runbook milestones as prerequisites. If approved integration sequencing changes that order, record the explicit dependency, owner and verification step in the plan. Apply G4 to implementation phases, including those with release checks.
 
-## Phase 0 · ADMIN-PH-00 · Inspect existing patterns and define the first release
+## Phase 0 · WEB-PH-00 · Inspect existing patterns and define the first release
 
 - [ ] Review the closest working screen and any established router and provider order, shared variants, request hooks, constants, and fixtures. List the existing components the first release can reuse and the gaps that require new shared primitives.
 - [ ] Confirm the required flows. A signed-out user opens the workspace, signs in, sees their launcher, opens a tool, switches tabs, revisits a cached page, and signs out. An expired session and a disabled tool produce useful recovery screens.
 - [ ] Agree on route families with the Vercel rewrite plan. Use `/` for the launcher, `/sign-in` for sign-in, and `/apps/<tool-id>` for tools. Add scoped rewrites when introducing a new top-level route family.
 - [ ] Record the core API inputs and output fields each screen needs. Verify that the list field projections, cursor contract, settings read models, session handling, and standard API errors are supported before implementing page-level behavior.
 
-## Phase 1 · ADMIN-PH-01 · Create the web app and development path
+## Phase 1 · WEB-PH-01 · Create the web app and development path
 
 - [ ] Create the React TypeScript app in `apps/web`, with `package.json` named `@dblue/web`, Vite entry point, React and Tailwind plugins, and scripts `dev`, `build`, `lint`, `typecheck`, and `test:unit`. Keep build output at `dist/`. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite) · [Tailwind with Vite](https://tailwindcss.com/docs/installation/using-vite)
 - [ ] Link `packages/ui`, `packages/api-client`, and `packages/constants` through the workspace. Add React Router, Zustand, TanStack Query, React Hook Form, and Lucide where first used. Use one root lockfile and one shared UI dependency version per frontend.
@@ -66,7 +66,7 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 - [ ] Add `apps/web/vercel.json` with host-specific API rewrites before scoped SPA fallbacks. Test direct reload of an app route, API 404 behavior, static asset paths, and `/firebase-messaging-sw.js` when that integration is enabled.
 - [ ] Run `pnpm --filter @dblue/web dev` and `pnpm exec turbo run build --filter=@dblue/web`. Inspect the bundle for application secrets and custom `VITE_*` values. Fetch runtime public configuration through the agreed API bootstrap route. [Vite environment variables](https://vite.dev/guide/env-and-mode)
 
-## Phase 2 · ADMIN-PH-02 · Build and verify shared design foundations
+## Phase 2 · WEB-PH-02 · Build and verify shared design foundations
 
 - [ ] Implement the design system's exact semantic color tokens, text styles, geometry, shadows, elevations, and motion in `packages/ui`. Map tokens to Tailwind utilities and import one theme into web and admin. Keep raw token values in the theme package.
 - [ ] Add Instrument Sans and IBM Plex Mono as licensed, self-hosted WOFF2 assets. Keep license notices. Verify fonts load in a production build, weights render correctly, font fallback preserves layout, and mono content is used for the documented cases.
@@ -74,7 +74,7 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 - [ ] Implement the shared pending Button state with a circular indicator and stable label, size, and focus behavior. Add reusable skeleton primitives for text, rows, panels, images, and controls. Verify normal, hover, focus-visible, disabled, pressed, pending, and error states.
 - [ ] Add a development specimen showing representative components at desktop, medium, and compact sizes. Exercise keyboard focus, long labels, wrapping, disabled text, reduced motion, and disclosure behaviors. Use the specimen for admin and web consistency reviews.
 
-## Phase 3 · ADMIN-PH-03 · Build the workspace shell and catalog
+## Phase 3 · WEB-PH-03 · Build the workspace shell and catalog
 
 - [ ] Implement the desktop rail, optional secondary navigation, top bar, persistent open-tool strip, and independent content canvas using the design system dimensions. Implement the medium navigation sheet and compact workspace drawer. Verify the shell works at the chosen breakpoint boundaries.
 - [ ] Add app providers once at the workspace root. Keep the shell mounted while routes change. Set meaningful route titles, land focus deliberately on page navigation, and provide visible keyboard focus on the rail, tabs, and launcher.
@@ -83,7 +83,7 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 - [ ] Use Zustand for open tabs, ordering, rail preferences, and cross-screen UI state. Derive the active tool from the route. Handle opening an already-open tool, closing the current or last tab, browser back/forward, and direct tool URLs. Scope any persisted UI preferences by account and clean up on logout.
 - [ ] Define a draft policy per tool. Keep unsaved changes in that feature, show an exit confirmation when warranted, and release resources when the feature closes. Verify tab switching preserves intended context without keeping inactive heavy views mounted.
 
-## Phase 4 · ADMIN-PH-04 · Connect sign-in, bootstrap, and the API client
+## Phase 4 · WEB-PH-04 · Connect sign-in, bootstrap, and the API client
 
 - [ ] Create a single shared relative HTTP client with typed responses and a consistent problem response parser. Pass request abort signals, include the session CSRF header on protected writes, and handle request IDs for troubleshooting. Avoid generic automatic retries for mutations.
 - [ ] Load public bootstrap configuration independently of the section request queue. Start Google Identity Services only once the client ID for the current origin is available. Show a sign-in fallback if that bootstrap or Google script fails. Pass the verified flow inputs to the API, and handle the session cookie through browser requests.
@@ -91,7 +91,7 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 - [ ] Implement logout so it cancels protected queries, clears account-scoped TanStack Query entries and Zustand state, and removes scoped persisted preferences where needed. Avoid showing the previous account's data during the next account's first render.
 - [ ] Test cold load, signed-out load, sign-in on the actual staging hostname, denial, popup or script failure, expiry mid-navigation, logout with a pending request, and account switching. Confirm the browser never receives the admin, SMTP, or database credentials.
 
-## Phase 5 · ADMIN-PH-05 · Build the request queue and shared state flow
+## Phase 5 · WEB-PH-05 · Build the request queue and shared state flow
 
 - [ ] Keep UI state in Zustand, server responses in TanStack Query, shareable navigation or filters in the URL, and ephemeral input in React or React Hook Form. Avoid making copies of server records in component state or a second store.
 - [ ] Define reusable typed query-key factories and options. Include the resource, relevant account/session scope, filters, projection, sort, and batch size. Normalize equivalent filters and field order where it avoids duplicate entries. Use the same key and response shape when two cards consume the same data.
@@ -99,7 +99,7 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 - [ ] Release slots on success, failure, or cancellation. Pass the query abort signal through the queue and HTTP client. Remove queued jobs for abandoned routes. Preserve a shared in-flight fetch while it still has consumers. Keep bootstrap and session queries on an independent path so the queue can receive its policy.
 - [ ] Test the schedule with controlled delayed responses. Confirm the first two or three sections start, later sections wait, a slot opens on failure, and identical queries use one network request. Confirm navigating away cancels abandoned work and opening another page cannot display stale responses from the previous route. [TanStack Query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation)
 
-## Phase 6 · ADMIN-PH-06 · Implement cache lifetimes and loading states
+## Phase 6 · WEB-PH-06 · Implement cache lifetimes and loading states
 
 - [ ] Read named freshness and retention categories from the signed-in settings read model. Configure `staleTime` and `gcTime` for each query class. Use longer retention for shared navigation and stable catalog configuration. Keep private caches in memory. Persist only scoped, explicitly public bootstrap/catalog data if it adds measurable value. [TanStack Query defaults](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)
 - [ ] On an initial cache miss, show a skeleton matching the section's final layout. Render fresh cache immediately on revisit. When stale data remains in cache, keep it visible during the background refresh and show a small **Refreshing…** label beside the affected heading.
@@ -107,7 +107,7 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 - [ ] Keep loading indicators on buttons and skeletons in content. Preserve button accessible names during pending actions. Test that an empty response renders an empty state, a failure with no data renders an error, and an appended page shows row skeletons only for the new batch.
 - [ ] Verify cached navigation is reused after moving between tools. Change a setting through admin, let the revision revalidate within its configured window, and verify navigation, queue policy, or data lifetime updates without reloading a build.
 
-## Phase 7 · ADMIN-PH-07 · Implement list, filter, form, and detail patterns
+## Phase 7 · WEB-PH-07 · Implement list, filter, form, and detail patterns
 
 - [ ] Request list fields the screen needs, such as `id,name,date,status`, and request detail-only values on the detail route. Include API filters and sorts as typed parameters. Send encoded values through the shared API client.
 - [ ] Build a reusable infinite-list hook around `useInfiniteQuery`. Load one initial batch and observe the list boundary to request the next cursor. Allow one next request at a time. Stop at `nextCursor: null`. Keep the batch size consistent, omit total-count and page-number chrome, and preserve focus after append.
@@ -115,14 +115,14 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 - [ ] Build forms with labeled controls, local feedback, API field-error mapping, and a shared pending Button. Keep the user's input on recoverable errors. Invalidate affected queries when the write is confirmed. Use optimistic updates where rollback and ownership are predictable.
 - [ ] Check table and card layouts at narrow widths, long names, keyboard-only navigation, and text zoom. Use valid headings and semantic names, and verify contrast, reduced motion, and focus with axe-core and manual testing. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
 
-## Phase 8 · ADMIN-PH-08 · Add Drive and push flows behind enabled settings
+## Phase 8 · WEB-PH-08 · Add Drive and push flows behind enabled settings
 
 - [ ] Implement a labeled file picker and keyboard alternative to drop. Ask for `drive.file` access when the user initiates an upload. Keep the token in memory and upload file bytes directly to the user's Drive. Use resumable transfer for larger or unreliable uploads. [Google browser authorization](https://developers.google.com/identity/oauth2/web/guides/use-token-model) · [Drive uploads](https://developers.google.com/workspace/drive/api/guides/manage-uploads)
 - [ ] Show transfer progress, cancel/retry, revoked access, and quota states. Send the Drive reference to the API for validation and linking. Show success after linking succeeds. Provide distinct unlink and delete actions when supported.
 - [ ] Add notification settings and request browser permission only after explicit opt-in. Use public configuration delivered by the API. Serve the messaging worker at its expected path and keep it out of CDN stale caching. Register or remove the device token through the signed-in API. [FCM web setup](https://firebase.google.com/docs/cloud-messaging/web/get-started)
 - [ ] Verify disabled feature behavior, unsupported browsers, denied permission, sign-out during an upload, and cache isolation across two accounts.
 
-## Phase 9 · ADMIN-PH-09 · Verify, deploy, and release the workspace
+## Phase 9 · WEB-PH-09 · Verify, deploy, and release the workspace
 
 - [ ] Run unit, component, accessibility, and Playwright tests. Include direct route reload, tab order and close behavior, field projection, cache revisit and background refresh, per-section failure, signed-out and expired routes, permission denial, and logout cleanup.
 - [ ] Run `pnpm exec turbo run build lint typecheck test:unit --filter=@dblue/web`. Run live browser checks fresh. Inspect bundle output for lazy tool chunks, public asset reachability, secrets, and unexpected base-route dependencies.
@@ -148,42 +148,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Inventory and local boot
 
-#### ADMIN-T-001 · Review nearest precedents
+#### WEB-T-001 · Review nearest precedents
 
 - [ ] Locate the closest shell, settings screen, query definition, and form implementation.
 - [ ] Compare the planned change to the API contract and the design specimen.
 - [ ] List shared primitives already available for reuse.
 - [ ] Record any actual pattern gap before adding an abstraction.
 
-#### ADMIN-T-002 · Identify release flows
+#### WEB-T-002 · Identify release flows
 
 - [ ] List sign-in, launcher, tool entry, tab switching, cache revisit, and logout.
 - [ ] Map each flow to routes, queries, shared components, and test fixtures.
 - [ ] Identify denied, missing, empty, and offline states for each route.
 - [ ] Keep the first tool fixture small enough to isolate platform behavior.
 
-#### ADMIN-T-003 · Create the Vite package
+#### WEB-T-003 · Create the Vite package
 
 - [ ] Use apps/web with the agreed @dblue/web manifest name.
 - [ ] Add the Vite, React, and Tailwind integration and matching TS configuration.
 - [ ] Declare public package dependencies in the workspace manifest.
 - [ ] Run the package build and inspect dist before configuring Vercel.
 
-#### ADMIN-T-004 · Configure local rewrite
+#### WEB-T-004 · Configure local rewrite
 
 - [ ] Set the local web and API ports used in the README.
 - [ ] Forward relative /api requests via the Vite proxy.
 - [ ] Request /api/v1/health through the browser origin.
 - [ ] Check that a missing API route returns an API error instead of SPA HTML.
 
-#### ADMIN-T-005 · Initialize router tests
+#### WEB-T-005 · Initialize router tests
 
 - [ ] Mount the route tree in an isolated browser router fixture.
 - [ ] Test /, /sign-in, and a direct /apps route.
 - [ ] Test back navigation and an unknown client route.
 - [ ] Confirm the connected Vercel fallback handles the same route families.
 
-#### ADMIN-T-006 · Check public configuration
+#### WEB-T-006 · Check public configuration
 
 - [ ] Remove application settings injected through custom VITE variables.
 - [ ] Load safe runtime settings from the API bootstrap endpoint.
@@ -192,42 +192,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Design foundation
 
-#### ADMIN-T-007 · Adopt semantic tokens
+#### WEB-T-007 · Adopt semantic tokens
 
 - [ ] Import the token package in the Vite CSS entry point.
 - [ ] Map base, focus, transition, and semantic colors to Tailwind defaults.
 - [ ] Check for ad hoc hex values and spacing in views.
 - [ ] Compare representative controls to the dimensions in the design system.
 
-#### ADMIN-T-008 · Load typography correctly
+#### WEB-T-008 · Load typography correctly
 
 - [ ] Install the licensed Instrument Sans and IBM Plex Mono assets.
 - [ ] Use the specified weights, line heights, and tracking.
 - [ ] Check fallback text keeps reasonable layout while fonts load.
 - [ ] Record production font requests and verify the assets are reachable.
 
-#### ADMIN-T-009 · Standardize button states
+#### WEB-T-009 · Standardize button states
 
 - [ ] Implement shared sizes and visual intents in one primitive.
 - [ ] Keep text and geometry stable when circular progress appears.
 - [ ] Provide pending, disabled, pressed, hover, and focus-visible states.
 - [ ] Test keyboard activation and verify repeated activation does not repeat a write.
 
-#### ADMIN-T-010 · Create reusable skeletons
+#### WEB-T-010 · Create reusable skeletons
 
 - [ ] Build text, icon, row, card, and media placeholder primitives.
 - [ ] Compose skeletons from each final layout's structure and breakpoints.
 - [ ] Keep shape markup decorative while announcing region loading appropriately.
 - [ ] Verify layout shifts are small when loaded content replaces the skeleton.
 
-#### ADMIN-T-011 · Create shared overlays
+#### WEB-T-011 · Create shared overlays
 
 - [ ] Reuse shadcn primitives for menus, drawers, dialogs, and popovers.
 - [ ] Apply the specified focus ring, layers, geometry, and motion tokens.
 - [ ] Handle Escape, trigger focus restoration, and viewport collision.
 - [ ] Test keyboard-only opens, selection, dismissal, and focus recovery.
 
-#### ADMIN-T-012 · Build a component specimen
+#### WEB-T-012 · Build a component specimen
 
 - [ ] Create a controlled view that shows all shared state variants.
 - [ ] Test short and long content at three representative widths.
@@ -236,42 +236,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Workspace and tool lifecycle
 
-#### ADMIN-T-013 · Construct persistent shell
+#### WEB-T-013 · Construct persistent shell
 
 - [ ] Mount providers and navigation once near the root.
 - [ ] Compose desktop rail, secondary navigation, top bar, and tool tabs.
 - [ ] Collapse or move navigation at the documented breakpoints.
 - [ ] Verify tool transitions preserve shell state and focus.
 
-#### ADMIN-T-014 · Register a tool
+#### WEB-T-014 · Register a tool
 
 - [ ] Assign a stable ID, label, icon, and route.
 - [ ] Place screen and state code inside its feature folder.
 - [ ] Use a lazy import for the registration's route component.
 - [ ] Test launch, direct URL, and unavailable state for the same ID.
 
-#### ADMIN-T-015 · Build launcher ordering
+#### WEB-T-015 · Build launcher ordering
 
 - [ ] Use a stable, readable ordering for pinned, recent, and all tools.
 - [ ] Handle missing metadata and no enabled tools.
 - [ ] Keep search state shareable only when safe.
 - [ ] Verify disabled tools do not remain launchable from stale launcher results.
 
-#### ADMIN-T-016 · Model open tabs
+#### WEB-T-016 · Model open tabs
 
 - [ ] Store ordered open IDs and relevant UI preferences in Zustand.
 - [ ] Derive active tool from the route.
 - [ ] Reuse the existing tab when opening the same tool again.
 - [ ] Test closing current, background, and last tabs.
 
-#### ADMIN-T-017 · Handle feature lifetimes
+#### WEB-T-017 · Handle feature lifetimes
 
 - [ ] Specify what each tool retains when hidden or closed.
 - [ ] Prompt when closing a view would lose an unsaved draft.
 - [ ] Release timers, listeners, observers, and media on completion or disposal.
 - [ ] Check reopening preserves only the intended state.
 
-#### ADMIN-T-018 · Handle history and deep links
+#### WEB-T-018 · Handle history and deep links
 
 - [ ] Route search selection and tab changes through the router.
 - [ ] Restore selected tab when using browser back and forward.
@@ -280,42 +280,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Identity and browser transport
 
-#### ADMIN-T-019 · Bootstrap order
+#### WEB-T-019 · Bootstrap order
 
 - [ ] Start public bootstrap before mounting protected data queries.
 - [ ] Expose a recoverable error if safe provider configuration is missing.
 - [ ] Resolve session separately from the ordinary page queue.
 - [ ] Allow independent public UI controls to render during bootstrap.
 
-#### ADMIN-T-020 · Google sign-in control
+#### WEB-T-020 · Google sign-in control
 
 - [ ] Initialize Google Identity Services with the runtime origin's approved client ID.
 - [ ] Avoid repeated script initialization across route transitions.
 - [ ] Send credential material only through the approved sign-in flow.
 - [ ] Check canceled or blocked sign-in can be retried without stale credentials.
 
-#### ADMIN-T-021 · Session restoration
+#### WEB-T-021 · Session restoration
 
 - [ ] Fetch current session through the same-origin client.
 - [ ] Pause protected queries until authentication state is known.
 - [ ] Use only same-origin validated return routes after sign-in.
 - [ ] Check an expired session cannot flash signed-in content after reload.
 
-#### ADMIN-T-022 · Shared HTTP client
+#### WEB-T-022 · Shared HTTP client
 
 - [ ] Centralize relative paths, JSON parsing, problem parsing, and response headers.
 - [ ] Send the applicable session CSRF token on protected writes.
 - [ ] Pass abort signals through every request layer.
 - [ ] Surface user-friendly errors while retaining request IDs for troubleshooting.
 
-#### ADMIN-T-023 · Account change cleanup
+#### WEB-T-023 · Account change cleanup
 
 - [ ] Cancel existing account-scoped queries before switching identity.
 - [ ] Clear cache entries and per-account Zustand data.
 - [ ] Detach relevant notification or integration state per API policy.
 - [ ] Verify the next account sees its own empty, loading, or completed state.
 
-#### ADMIN-T-024 · Protected route behavior
+#### WEB-T-024 · Protected route behavior
 
 - [ ] Use session capabilities to guide which links are available.
 - [ ] Treat the API response as authoritative for access decisions.
@@ -324,42 +324,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Query state and queue
 
-#### ADMIN-T-025 · Define canonical query keys
+#### WEB-T-025 · Define canonical query keys
 
 - [ ] Include the resource, account scope, projection, filters, and sort where applicable.
 - [ ] Normalize equivalent selected field sets and search inputs.
 - [ ] Use the same key for consumers with the same contract.
 - [ ] Mount two consumers of a fresh shared query and verify neither starts a duplicate network request.
 
-#### ADMIN-T-026 · Separate stores
+#### WEB-T-026 · Separate stores
 
 - [ ] Keep fetched records in TanStack Query.
 - [ ] Keep shared UI state such as tabs in Zustand.
 - [ ] Keep transient form state locally in its feature.
 - [ ] Verify an API mutation invalidates its query keys instead of updating two unrelated stores.
 
-#### ADMIN-T-027 · Schedule real fetches
+#### WEB-T-027 · Schedule real fetches
 
 - [ ] Place the queue inside the shared fetch path rather than the component render path.
 - [ ] Render a fresh cached result immediately without using a network slot.
 - [ ] Start the configured number of active jobs and enqueue the remainder.
 - [ ] Trace an initial page mount with more sections than available slots.
 
-#### ADMIN-T-028 · Prioritize visible work
+#### WEB-T-028 · Prioritize visible work
 
 - [ ] Use priorities for visible content, user-triggered work, and prefetch.
 - [ ] Observe below-the-fold sections close to the viewport.
 - [ ] Avoid permanently starving lower-priority work on stable screens.
 - [ ] Verify viewport scroll moves the required section into the active queue.
 
-#### ADMIN-T-029 · Cancel and release
+#### WEB-T-029 · Cancel and release
 
 - [ ] Pass AbortSignal from the query through the queue and transport.
 - [ ] Remove pending jobs after route or filter invalidation.
 - [ ] Release started slots on fulfillment, rejection, or cancellation.
 - [ ] Test that a shared job survives while an authorized subscriber still needs it.
 
-#### ADMIN-T-030 · Apply scheduler settings revisions
+#### WEB-T-030 · Apply scheduler settings revisions
 
 - [ ] Read concurrency policy through the session-scoped settings query.
 - [ ] Lower concurrency without abruptly canceling already valid work.
@@ -368,42 +368,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Cache and loading behavior
 
-#### ADMIN-T-031 · Define cache categories
+#### WEB-T-031 · Define cache categories
 
 - [ ] Map navigation, catalog, and volatile records to their settings categories.
 - [ ] Use separate freshness and unused retention values.
 - [ ] Select bounded defaults that work if optional browser policy is unavailable.
 - [ ] Record how a category can be changed by an admin.
 
-#### ADMIN-T-032 · Fresh cache revisit
+#### WEB-T-032 · Fresh cache revisit
 
 - [ ] Open the route and resolve all selected queries.
 - [ ] Navigate away and return before freshness expires.
 - [ ] Confirm cached results render immediately and no request starts.
 - [ ] Verify no skeleton or refresh label appears during a fresh revisit.
 
-#### ADMIN-T-033 · Stale cache revisit
+#### WEB-T-033 · Stale cache revisit
 
 - [ ] Advance beyond freshness while retaining the query in cache.
 - [ ] Return and render the existing layout and values immediately.
 - [ ] Show a low-emphasis Refreshing label beside the affected heading.
 - [ ] Verify replacement data arrives in place and clears the label.
 
-#### ADMIN-T-034 · Expired or cleared cache
+#### WEB-T-034 · Expired or cleared cache
 
 - [ ] Let the unused cache entry expire or clear it intentionally.
 - [ ] Return to the route and observe only the missing sections skeletonize.
 - [ ] Verify the shell and retained navigation do not reset unnecessarily.
 - [ ] Check the first successful response transitions to the completed shape.
 
-#### ADMIN-T-035 · Refresh failure
+#### WEB-T-035 · Refresh failure
 
 - [ ] Make the staging API return an authorized temporary failure.
 - [ ] Keep available data and scroll position visible.
 - [ ] Offer a quiet retry and clear the refreshing cue on settlement.
 - [ ] Replace cached protected content if the failure reflects logout or revoked authorization.
 
-#### ADMIN-T-036 · Persistent browser safety
+#### WEB-T-036 · Persistent browser safety
 
 - [ ] Persist only approved non-sensitive public configuration or catalog data.
 - [ ] Version persisted payloads and reject unsupported revisions.
@@ -412,42 +412,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Lists, forms, and interaction
 
-#### ADMIN-T-037 · Select the visible fields
+#### WEB-T-037 · Select the visible fields
 
 - [ ] Record which fields are needed to show a row and support its actions.
 - [ ] Send the approved fields explicitly in the URL query.
 - [ ] Fetch richer details only after opening the detail route.
 - [ ] Test that optional hidden columns are not required by the list component.
 
-#### ADMIN-T-038 · Implement infinite query
+#### WEB-T-038 · Implement infinite query
 
 - [ ] Request the first batch at route entry through the shared hook.
 - [ ] Observe a stable boundary and request only the next cursor.
 - [ ] Ignore repeated triggers while one next batch is pending.
 - [ ] Stop when nextCursor is null and assert no further network calls.
 
-#### ADMIN-T-039 · Handle filter changes
+#### WEB-T-039 · Handle filter changes
 
 - [ ] Treat each supported sort, filter, and field shape as a distinct query.
 - [ ] Reset cursor and list scroll logically when the filter changes.
 - [ ] Abort or ignore superseded result ordering.
 - [ ] Verify a slow old filter does not overwrite the currently selected results.
 
-#### ADMIN-T-040 · Render list recovery
+#### WEB-T-040 · Render list recovery
 
 - [ ] Keep existing rows during a next-batch error.
 - [ ] Add an accessible retry or manual load control.
 - [ ] Use new-row skeletons only where items are appending.
 - [ ] Keep focus stable and announce newly loaded results appropriately.
 
-#### ADMIN-T-041 · Validate forms
+#### WEB-T-041 · Validate forms
 
 - [ ] Use visible labels and associate inline errors with input controls.
 - [ ] Separate local input constraints from server-validation rules.
 - [ ] Preserve edits after a recoverable rejection.
 - [ ] Confirm API policy errors map to the right fields.
 
-#### ADMIN-T-042 · Commit mutations
+#### WEB-T-042 · Commit mutations
 
 - [ ] Use a pending Button for submitting and retrying writes.
 - [ ] Prevent accidental duplicate submission.
@@ -456,42 +456,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Integrations and browser permissions
 
-#### ADMIN-T-043 · Drive entry action
+#### WEB-T-043 · Drive entry action
 
 - [ ] Let the user choose a file or keyboard-operable picker.
 - [ ] Request only the provider scope needed at that moment.
 - [ ] Check the upload target remains tied to the current account.
 - [ ] Show clear canceled and denied states when consent does not complete.
 
-#### ADMIN-T-044 · Drive transfer lifecycle
+#### WEB-T-044 · Drive transfer lifecycle
 
 - [ ] Upload file bytes directly to the user's Drive account.
 - [ ] Abort or resume supported transfers after a recoverable interruption.
 - [ ] Show transfer progress and verify the link mutation independently.
 - [ ] Treat an upload with a failed link as an explicit recoverable state.
 
-#### ADMIN-T-045 · Drive private access
+#### WEB-T-045 · Drive private access
 
 - [ ] Open permitted files through Drive's authorized path.
 - [ ] Distinguish opening, unlinking, and a supported delete operation.
 - [ ] Show a reconnect action for revoked authorization.
 - [ ] Switch accounts and verify an unrelated file cannot be opened.
 
-#### ADMIN-T-046 · Push opt-in
+#### WEB-T-046 · Push opt-in
 
 - [ ] Show a clear notification preference and request permission after intent.
 - [ ] Load public Firebase values through runtime configuration.
 - [ ] Register the device through the authenticated API.
 - [ ] Verify denied or unsupported states leave the rest of the workspace usable.
 
-#### ADMIN-T-047 · Worker deployment
+#### WEB-T-047 · Worker deployment
 
 - [ ] Serve the messaging worker from its expected stable path.
 - [ ] Verify it remains outside SPA fallbacks and long-lived CDN caching.
 - [ ] Check update behavior using a new preview release.
 - [ ] Confirm it does not store authenticated API responses.
 
-#### ADMIN-T-048 · Provider opt-out and recovery
+#### WEB-T-048 · Provider opt-out and recovery
 
 - [ ] Remove the subscribed token according to sign-out or opt-out policy.
 - [ ] Verify a revoked device no longer receives test notifications.
@@ -500,42 +500,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### QA and release
 
-#### ADMIN-T-049 · Responsive visual review
+#### WEB-T-049 · Responsive visual review
 
 - [ ] Check desktop, medium, and compact breakpoints with actual content.
 - [ ] Use long labels, narrow cards, and zoom to surface overflow.
 - [ ] Compare focus, skeleton, and pending states to the Dblue specimen.
 - [ ] Capture only synthetic data in screenshots.
 
-#### ADMIN-T-050 · Manual accessibility pass
+#### WEB-T-050 · Manual accessibility pass
 
 - [ ] Navigate all critical flows by keyboard.
 - [ ] Test focus order, meaningful names, contrast, and reduced motion.
 - [ ] Check status indicators and alerts with assistive technology.
 - [ ] Record and fix defects before marking the release ready.
 
-#### ADMIN-T-051 · Browser automation
+#### WEB-T-051 · Browser automation
 
 - [ ] Test direct routes, sign-in state, tabs, queue, cache, lists, and mutations.
 - [ ] Use controlled timing and fixtures for cache and concurrency assertions.
 - [ ] Add error-path checks for temporary failures and session revocation.
 - [ ] Keep live environment tests out of cached task outputs.
 
-#### ADMIN-T-052 · Vercel deployment check
+#### WEB-T-052 · Vercel deployment check
 
 - [ ] Confirm the branch, package root, build output, and project URL.
 - [ ] Run frontend-origin health and protected requests.
 - [ ] Verify custom-domain routing and chunk delivery through Cloudflare.
 - [ ] Check no staging request reaches production records.
 
-#### ADMIN-T-053 · Runtime settings smoke
+#### WEB-T-053 · Runtime settings smoke
 
 - [ ] Change an approved setting in staging admin.
 - [ ] Wait for the documented settings refresh window.
 - [ ] Observe the corresponding web behavior change in a running deployment.
 - [ ] Restore the original setting and verify the revision updates again.
 
-#### ADMIN-T-054 · Recover workspace rollout
+#### WEB-T-054 · Recover workspace rollout
 
 - [ ] Classify failure as build, routing, auth, API, or UI caching.
 - [ ] Check the previous frontend against the current API contract.
@@ -576,11 +576,11 @@ Map the proposed verification IDs to actual approved requirement IDs and executa
 
 | Verification | Acceptance area | Reference tasks | Environment | Expected result |
 | --- | --- | --- | --- | --- |
-| `ADMIN-TC-001` | Restricted setup and account isolation | ADMIN-T-001, ADMIN-T-002, ADMIN-T-007, ADMIN-T-008, ADMIN-T-009, ADMIN-T-010, ADMIN-T-011, ADMIN-T-012 | Isolated setup and staging | Bootstrap can be consumed once, normal sign-in remains available, and unauthorized users see no private data |
-| `ADMIN-TC-002` | Typed settings and revision handling | ADMIN-T-019, ADMIN-T-020, ADMIN-T-021, ADMIN-T-022, ADMIN-T-023, ADMIN-T-024, ADMIN-T-025, ADMIN-T-026, ADMIN-T-027, ADMIN-T-028, ADMIN-T-029, ADMIN-T-030 | Two authorized browser sessions | Invalid inputs show useful errors, one concurrent edit conflicts, and saves attach audit evidence |
-| `ADMIN-TC-003` | Runtime propagation across modules | ADMIN-T-031, ADMIN-T-032, ADMIN-T-033, ADMIN-T-034, ADMIN-T-035, ADMIN-T-036 | Approved staging settings | One reversible settings change reaches intended consumers with no deployment |
-| `ADMIN-TC-004` | Audit, permissions and recovery | ADMIN-T-037, ADMIN-T-038, ADMIN-T-039, ADMIN-T-040, ADMIN-T-041, ADMIN-T-042, ADMIN-T-048, ADMIN-T-054 | Isolated audit and operator drill | Revocation takes effect, authorized restore creates a new revision, and setup or code recovery preserves access |
-| `ADMIN-TC-005` | Delivery, accessibility and diagnostics | ADMIN-T-043, ADMIN-T-044, ADMIN-T-045, ADMIN-T-046, ADMIN-T-047, ADMIN-T-049, ADMIN-T-050, ADMIN-T-051, ADMIN-T-052, ADMIN-T-053 | Browser and accepted staging provider tests | Accessible controls, authorized diagnostics and deployment isolation meet verification requirements |
+| `WEB-TC-001` | Shared design and keyboard behavior | WEB-T-007, WEB-T-008, WEB-T-009, WEB-T-010, WEB-T-011, WEB-T-012, WEB-T-049, WEB-T-050 | Specimen and browser | Theme matches Dblue, skeletons match content, and controls remain keyboard accessible |
+| `WEB-TC-002` | Routing, auth and account isolation | WEB-T-013, WEB-T-014, WEB-T-016, WEB-T-018, WEB-T-019, WEB-T-020, WEB-T-021, WEB-T-022, WEB-T-023, WEB-T-024 | Local and staging browser | Deep links reload, sign-in and logout work, and account changes clear private state |
+| `WEB-TC-003` | Request batching and cached revisit | WEB-T-025, WEB-T-026, WEB-T-027, WEB-T-028, WEB-T-029, WEB-T-030, WEB-T-031, WEB-T-032, WEB-T-033, WEB-T-034, WEB-T-035, WEB-T-036 | Deterministic browser fixtures | Concurrency is bounded, identical queries share results, and stale content remains visible during refresh |
+| `WEB-TC-004` | List and mutation behavior | WEB-T-037, WEB-T-038, WEB-T-039, WEB-T-040, WEB-T-041, WEB-T-042 | Browser and API integration | List requests project requested fields, stop at null, and form retries retain input and avoid duplicate writes |
+| `WEB-TC-005` | Browser providers and delivery | WEB-T-043, WEB-T-044, WEB-T-045, WEB-T-046, WEB-T-047, WEB-T-048, WEB-T-051, WEB-T-052, WEB-T-053, WEB-T-054 | Authorized staging origins | Enabled integrations keep private files protected, deploy assets refresh, and web observes revised settings |
 
 ## Failure, recovery, and closure
 

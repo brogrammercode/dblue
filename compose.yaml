@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: dblue_migrator
+      POSTGRES_PASSWORD: ${DBL_LOCAL_MIGRATION_PASSWORD:?Set a local migration password}
+      POSTGRES_DB: dblue
+      DBL_LOCAL_RUNTIME_PASSWORD: ${DBL_LOCAL_RUNTIME_PASSWORD:?Set a local runtime password}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - dblue-postgres:/var/lib/postgresql/data
+      - ./db/local-init.sh:/docker-entrypoint-initdb.d/01-runtime.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "dblue_migrator", "-d", "dblue"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  migrate:
+    image: amacneil/dbmate:2.28.0
+    environment:
+      DATABASE_URL: postgres://dblue_migrator:${DBL_LOCAL_MIGRATION_PASSWORD}@db:5432/dblue?sslmode=disable
+    working_dir: /workspace
+    volumes:
+      - ./db/migrations:/workspace/db/migrations:ro
+    command: ["--no-dump-schema", "up"]
+    depends_on:
+      db:
+        condition: service_healthy
+  migrate-test:
+    extends:
+      service: migrate
+    environment:
+      DATABASE_URL: postgres://dblue_migrator:${DBL_LOCAL_MIGRATION_PASSWORD}@db:5432/dblue_test?sslmode=disable
+volumes:
+  dblue-postgres:

@@ -1,0 +1,34 @@
+{
+  "name": "dblue",
+  "private": true,
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test:unit": "turbo run test:unit",
+    "db:migrate": "docker compose --env-file .env.local run --rm migrate",
+    "db:up": "docker compose --env-file .env.local up -d --wait db",
+    "db:migrate:test": "docker compose --env-file .env.local run --rm migrate-test",
+    "env:local": "node scripts/local-env.cjs",
+    "dev:api": "node scripts/run-api.cjs",
+    "test:integration": "node scripts/test-integration.cjs",
+    "test:e2e": "playwright test",
+    "contract:generate": "pnpm --filter @dblue/api contract:generate && openapi-typescript packages/api-client/openapi.json -o packages/api-client/src/generated.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.39.0",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.6.0",
+    "turbo": "^2.5.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.48.0",
+    "vitest": "^4.0.0"
+  }
+}
