@@ -12,7 +12,7 @@
 
 - Build the platform and a real Consistency Tracker in the first milestone. Use synthetic accounts and tracker records for verification.
 - Use local Docker and Docker Compose for the development and test environment. The proposed setup runs PostgreSQL in a local container and starts the apps through the pnpm workspace. Vercel remains the hosted target, with Neon for hosted PostgreSQL.
-- Keep `master` as the planned production branch and `staging` for integration previews. The owner will connect Vercel manually. Start with Vercel-provided URLs. Defer Cloudflare activation until a custom domain is available.
+- Use `master` as the GitHub default and production release branch. Develop on `main` and use it for Vercel integration previews. Release by merging `main` into `master` after approval. The owner will connect Vercel manually. Start with Vercel-provided URLs. Defer Cloudflare activation until a custom domain is available.
 - Provider accounts are available per the owner's confirmation. Add provider credentials through secure settings only when each integration needs them. Google sign-in is required in the first milestone. Google Drive, Gmail SMTP, and Firebase Cloud Messaging remain later integration phases.
 - Keep the zero-spend requirement, existing stack and design system, and Admin Settings as the source for adjustable application values. Production deployment, real-user sends, production data changes, and public-domain launch remain separate authorization decisions.
 

@@ -28,6 +28,6 @@ Click **Continue to Google**, then sign in with the Google account you want to m
 
 ## Later · Connect hosted staging
 
-The implementation is still in the local worktree. Once the code is available on GitHub, you can manually connect the repository to three Vercel projects with root directories `apps/api`, `apps/web`, and `apps/admin`. Send me the three staging URLs Vercel assigns. Use Vercel's assigned URLs for now. A custom domain, Cloudflare, SMTP, Drive, and Firebase are outside this immediate step.
+Use the `main` branch for development and staging previews. Manually connect the GitHub repository to three Vercel projects with root directories `apps/api`, `apps/web`, and `apps/admin`. Set each project's Production Branch to `master`. Send me the three `main` preview URLs Vercel assigns. Use Vercel's assigned URLs for now. A custom domain, Cloudflare, SMTP, Drive, and Firebase are outside this immediate step.
 
 Hosted database credentials and the separate staging setup token belong in the API project's secure Vercel environment settings when we reach that phase. Keep them out of chat, Git, and frontend settings.

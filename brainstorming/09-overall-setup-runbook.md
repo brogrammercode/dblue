@@ -55,7 +55,7 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 
 - [ ] Read the [product vision](01-product-vision.md) for the launcher and separate tool experiences. Use the [free-tier stack](04-final-tech-stack-free-tier.md) for current technology choices and the [folder rules](05-folder-and-file-structure-rules.md) for repository and deployment layout.
 - [ ] Apply the [API rulebook](06-api-rulebook.md) and [web rulebook](07-web-rulebook.md) for later decisions, particularly Admin Settings as the source of adjustable values. Use the [Dblue design system](08-design-system.md) for all shared surfaces.
-- [ ] Check `git status --short --branch` and `git remote -v`. Preserve existing files and changes. Initialize Git only if the repository lacks it. Identify the production branch and update plans if it differs from the assumed `main`.
+- [ ] Check `git status --short --branch` and `git remote -v`. Preserve existing files and changes. Initialize Git only if the repository lacks it. Identify the production branch and update plans if it differs from the agreed `master`.
 - [ ] Record the three planned Vercel project names, the source repository owner, the target region, the staging branch, and whether a custom domain is available. Keep credentials in a password manager or the relevant secure provider settings.
 - [ ] Confirm that the intended use qualifies for Vercel Hobby. Budget for free-tier ceilings and use an existing domain for Cloudflare if available. Vercel-generated HTTPS URLs allow initial testing while the custom domain is pending. [Vercel Hobby terms](https://vercel.com/legal/terms) · [Neon plan limits](https://neon.com/docs/introduction/plans)
 
@@ -135,7 +135,7 @@ pnpm --filter @dblue/admin dev
 - [ ] Use native NestJS detection and `src/main.ts` for the first API deploy. Use the pinned Turbo build commands from the folder guide for web and admin with `dist` outputs. Confirm a runtime smoke test before relying on any cached API build override. [NestJS on Vercel](https://vercel.com/docs/frameworks/backend/nestjs) · [Turborepo on Vercel](https://vercel.com/docs/monorepos/turborepo)
 - [ ] Set Production server credentials before the first API deploy. The first deployment of each project uses Production settings. Apply production migrations with the direct credential, then deploy the API and verify `/api/v1/health`. [Vercel environments](https://vercel.com/docs/deployments/environments)
 - [ ] Add host-specific `/api/*` rewrites to web and admin with the actual Vercel API URL. Keep scoped SPA route rewrites after API rules. Deploy the two frontends and verify frontend-origin API requests return JSON, deep links reload, and a regular account cannot use admin operations.
-- [ ] Push a staging branch after first deployment. Use the stable staging branch URLs for the three projects, connect staging frontends to the staging API, and confirm the API uses staging settings and database credentials. Resolve Preview Deployment Protection through supported project access before testing cross-project rewrites. [Vercel generated URLs](https://vercel.com/docs/deployments/generated-urls)
+- [ ] Push `main` for staging previews after first deployment. Use the stable staging branch URLs for the three projects, connect staging frontends to the staging API, and confirm the API uses staging settings and database credentials. Resolve Preview Deployment Protection through supported project access before testing cross-project rewrites. [Vercel generated URLs](https://vercel.com/docs/deployments/generated-urls)
 - [ ] Complete the first-admin setup separately in each environment. Retire the one-time secret after use. Install the corresponding public provider configuration and verify authenticated admin access on the intended host.
 
 ## Phase 8 · SETUP-PH-08 · Configure Cloudflare and verify public delivery
@@ -256,7 +256,7 @@ Use these checklists while performing the phases above. Track execution status a
 
 - [ ] Confirm the Vercel Hobby source repository is under the required account ownership.
 - [ ] Authorize Vercel to access the private repository.
-- [ ] Check the production branch and intended staging branch.
+- [ ] Check that `master` is the production branch and `main` is the staging preview branch.
 - [ ] Keep repository access and app settings permissions distinct.
 
 ### Workspace foundation and local checks
@@ -460,7 +460,7 @@ Use these checklists while performing the phases above. Track execution status a
 
 #### SETUP-T-040 · Route staging
 
-- [ ] Deploy the staging branch only after initial project creation.
+- [ ] Deploy the `main` preview branch only after initial project creation.
 - [ ] Find the stable branch aliases for API, web, and admin.
 - [ ] Point staging frontends to staging API and verify settings isolation.
 - [ ] Test preview protection without changing production routing.
