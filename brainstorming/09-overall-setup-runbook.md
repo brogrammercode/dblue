@@ -6,20 +6,20 @@ This runbook takes the repository from planning documents to a locally runnable,
 
 | Field | Value |
 | --- | --- |
-| Runbook ID | `API-RB-01` |
+| Runbook ID | `SETUP-RB-01` |
 | Revision and state | Alignment draft 1 · DRAFT |
 | Owner, reviewer and approval date | Record in the applicable approved plan |
 | Execution mode | Pending G3 |
 | Targets | Local, isolated test, staging, and separately authorized production |
-| Sources | [API Rulebook](06-api-rulebook.md), [folder rules](05-folder-and-file-structure-rules.md), [free-tier stack](04-final-tech-stack-free-tier.md), and the [web rulebook](07-web-rulebook.md) for shared client behavior. |
+| Sources | [Free-tier stack](04-final-tech-stack-free-tier.md), [folder and deployment rules](05-folder-and-file-structure-rules.md), and the API, web, and admin references linked above. |
 
 This is a project-specific planning reference under the [root RUNBOOK.md](../RUNBOOK.md). Use its templates and gates to instantiate the approved plan and task ledger. The reference IDs below identify proposed work. Match existing approval records to their exact scope and revision before executing.
 
 ## Objective, scope, and prerequisites
 
-- **In scope** — NestJS boundaries, raw SQL, runtime settings, identity, sessions, OpenAPI, and the approved provider adapters.
-- **Out of scope** — Individual tool business rules beyond the platform slice, new providers outside the chosen stack, and live sends, migrations, or production release without the applicable authorization.
-- **Open prerequisites** — Confirm approved contract revisions, role model, provider readiness, settings bounds, and schema and migration compatibility before the affected work.
+- **In scope** — Workspace tooling, environment isolation, Vercel and Cloudflare delivery, provider prerequisites, CI, and operational handoff.
+- **Out of scope** — Feature selection, application implementation details owned by the companion runbooks, paid-plan expansion, and production actions without explicit authorization.
+- **Open prerequisites** — Provider ownership, exact project URLs, domain control, regions, quotas, and backup/recovery operator availability require confirmation before the relevant phase.
 - **Baseline** — Apply root §4. Inspect existing instructions, Git changes, approved requirements, architecture, relevant code and tests, and environment access. Reconcile existing handoff and ledger records before continuation.
 
 ## Lifecycle and phase index
@@ -34,23 +34,24 @@ This is a project-specific planning reference under the [root RUNBOOK.md](../RUN
 
 The implementation phases below are a planning aid before G3. Use root §8 for qualifying minor changes. Use §§6 and 10 for escalation and resume, and §§12–13 for audits, migration, deployment and recovery.
 
-Use setup's isolated database and deployment prerequisites. Publish the approved setup, auth, and settings contracts for admin; publish projection, pagination, and runtime policy contracts for web. Complete bootstrap end to end only once the restricted admin UI is available. Use synthetic adapters in unit tests and authorized provider checks in staging.
+API health and migrations support setup integration. The API setup contract and admin bootstrap screen must both be available before verified first-admin sign-in. Browser and admin flows may advance against approved contract fixtures, then repeat against staging. Hosted app deployment does not authorize DNS changes or production activation.
 
 | Phase | Milestone | Reference tasks | Exit criteria |
 | --- | --- | --- | --- |
-| `API-PH-00` | `API-MS-00` | API-T-001–API-T-006 | Route and access inventory ties to accepted platform requirements |
-| `API-PH-01` | `API-MS-01` | API-T-007–API-T-012 | Health and safe request/error behavior work through the intended entry point |
-| `API-PH-02` | `API-MS-02` | API-T-013–API-T-018 | Fresh and prior database revisions migrate with verified least privilege |
-| `API-PH-03` | `API-MS-03` | API-T-019–API-T-024 | Typed revisioned settings and safe read models pass concurrency and audit checks |
-| `API-PH-04` | `API-MS-04` | API-T-025–API-T-027 | First-admin setup succeeds once for the intended identity |
-| `API-PH-05` | `API-MS-05` | API-T-028–API-T-036 | Session, origin, ownership and privilege boundaries pass negative tests |
-| `API-PH-06` | `API-MS-06` | API-T-037–API-T-042 | Projection, cursors and client generation pass integration and drift checks |
-| `API-PH-07` | `API-MS-07` | API-T-043–API-T-048 | Each enabled adapter passes its authorized staging smoke and failure checks |
-| `API-PH-08` | `API-MS-08` | API-T-049–API-T-054 | Staging, compatibility, backup and recovery evidence is reviewed |
+| `SETUP-PH-00` | `SETUP-MS-00` | SETUP-T-001–SETUP-T-006 | Authorized objectives, ownership and environment map are reviewable |
+| `SETUP-PH-01` | `SETUP-MS-01` | SETUP-T-007–SETUP-T-012 | Pinned tooling and clean-checkout procedure reproduce successfully |
+| `SETUP-PH-02` | `SETUP-MS-02` | SETUP-T-013–SETUP-T-018 | Three workspace projects resolve the declared package boundaries |
+| `SETUP-PH-03` | `SETUP-MS-03` | SETUP-T-019–SETUP-T-024 | Deterministic task caching and fresh checks behave as documented |
+| `SETUP-PH-04` | `SETUP-MS-04` | SETUP-T-025–SETUP-T-036 | Isolated targets, least-privilege credentials, and provider readiness are verified |
+| `SETUP-PH-05` | `SETUP-MS-05` | SETUP-T-031–SETUP-T-036 | Companion API, web and admin milestones support the synthetic platform flow |
+| `SETUP-PH-06` | `SETUP-MS-06` | SETUP-T-007–SETUP-T-012, SETUP-T-019–SETUP-T-030 | Frozen builds, isolated SQL checks and browser verification have evidence |
+| `SETUP-PH-07` | `SETUP-MS-07` | SETUP-T-037–SETUP-T-042 | Independent deploys and environment-specific rewrites are proven in staging |
+| `SETUP-PH-08` | `SETUP-MS-08` | SETUP-T-043–SETUP-T-048 | Public hostnames serve valid TLS with the intended cache boundaries |
+| `SETUP-PH-09` | `SETUP-MS-09` | SETUP-T-049–SETUP-T-054 | Release and recovery evidence, approvals and operator handoff are reconciled |
 
 Treat earlier phase milestones and applicable cross-runbook milestones as prerequisites. If approved integration sequencing changes that order, record the explicit dependency, owner and verification step in the plan. Apply G4 to implementation phases, including those with release checks.
 
-## Phase 0 · API-PH-00 · Confirm the active decisions
+## Phase 0 · SETUP-PH-00 · Confirm the active decisions
 
 - [ ] Read the [product vision](01-product-vision.md) for the launcher and separate tool experiences. Use the [free-tier stack](04-final-tech-stack-free-tier.md) for current technology choices and the [folder rules](05-folder-and-file-structure-rules.md) for repository and deployment layout.
 - [ ] Apply the [API rulebook](06-api-rulebook.md) and [web rulebook](07-web-rulebook.md) for later decisions, particularly Admin Settings as the source of adjustable values. Use the [Dblue design system](08-design-system.md) for all shared surfaces.
@@ -58,7 +59,7 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 - [ ] Record the three planned Vercel project names, the source repository owner, the target region, the staging branch, and whether a custom domain is available. Keep credentials in a password manager or the relevant secure provider settings.
 - [ ] Confirm that the intended use qualifies for Vercel Hobby. Budget for free-tier ceilings and use an existing domain for Cloudflare if available. Vercel-generated HTTPS URLs allow initial testing while the custom domain is pending. [Vercel Hobby terms](https://vercel.com/legal/terms) · [Neon plan limits](https://neon.com/docs/introduction/plans)
 
-## Phase 1 · API-PH-01 · Prepare the development machine
+## Phase 1 · SETUP-PH-01 · Prepare the development machine
 
 - [ ] Install Git, Node.js 24 LTS, and pnpm. Choose and pin one supported pnpm release. Install PostgreSQL client tools (`psql`, `pg_dump`, `pg_restore`) and dbmate, and make them available on `PATH`.
 - [ ] Use the PostgreSQL client major appropriate for the Neon server version. Record installation instructions and version outputs in the README. Install a local PostgreSQL server only if choosing a local database over an isolated Neon development database.
@@ -77,7 +78,7 @@ dbmate --version
 - [ ] Pick free ports for local development. The examples in these runbooks use web `5173`, admin `5174`, and API `3000`. Document the actual selection in the README and use matching Vite proxy targets and Google development origins.
 - [ ] Create a private repository under the owner's personal GitHub account if a remote is needed. Confirm the Vercel Git integration can see that repository. [Vercel Git integration](https://vercel.com/docs/git)
 
-## Phase 2 · API-PH-02 · Lay out the monorepo
+## Phase 2 · SETUP-PH-02 · Lay out the monorepo
 
 - [ ] Create a private root `package.json`, set `packageManager` to the exact pnpm version, declare Node 24 in `engines`, and add the agreed Node version file. Add `pnpm-workspace.yaml` for `apps/*` and `packages/*`. [pnpm workspaces](https://pnpm.io/workspaces)
 - [ ] Add `apps/api`, `apps/web`, and `apps/admin` with names `@dblue/api`, `@dblue/web`, and `@dblue/admin`. Add `packages/ui`, `packages/api-client`, and `packages/constants` as their first consumers are implemented.
@@ -86,7 +87,7 @@ dbmate --version
 - [ ] Add `.gitignore` entries for dependency and build outputs, `.turbo`, `.vercel`, local secret files, browser artifacts with private state, and database exports. Permit placeholder `.env.example` files. Inspect staged changes and local logs for credentials before committing.
 - [ ] Define root commands and update the README with setup, topology, source and test locations, service ports, environment rules, migration steps, and troubleshooting. Use `AGENTS.md` as the repository contributor guide.
 
-## Phase 3 · API-PH-03 · Configure the task graph and shared package contracts
+## Phase 3 · SETUP-PH-03 · Configure the task graph and shared package contracts
 
 - [ ] Pin Turborepo, TypeScript, ESLint, Prettier, and the agreed test tools in the workspace. Establish shared lint and TypeScript settings used by each app. Keep Node-only config out of browser builds.
 - [ ] Add one root `turbo.json` using the task names from the folder guide. Give builds explicit output paths and dependencies. For source-consumed packages, include their source in dependency invalidation through the documented task graph. Declare contract generation inputs and outputs.
@@ -94,7 +95,7 @@ dbmate --version
 - [ ] Build twice and confirm identical inputs can restore outputs. Change one shared component and one API contract separately, then confirm dependent builds invalidate. Keep secrets, fixtures containing real data, and logs with sensitive content out of cache outputs. [Turborepo task configuration](https://turborepo.dev/docs/crafting-your-repository/configuring-tasks)
 - [ ] Create package public entry points. Export shared semantic Tailwind tokens from UI, typed HTTP contracts and transport from API client, and named invariants and setting keys from `packages/constants/src/constants.ts`. Use `UPPER_SNAKE_CASE` for constants and constant-map keys.
 
-## Phase 4 · API-PH-04 · Prepare infrastructure and environment inventory
+## Phase 4 · SETUP-PH-04 · Prepare infrastructure and environment inventory
 
 - [ ] Plan distinct development, staging or preview, and production database targets. Put synthetic data and disposable accounts in development and staging. Use Neon branches or separate projects within quota and prevent accidental reuse of the production connection.
 - [ ] Record the Neon region, database names, selected PostgreSQL major, pooled runtime endpoints, and direct migration endpoints by environment. Create least-privilege runtime roles and separate migration roles. Verify TLS is enabled and each runtime credential is scoped to its intended database. [Neon pooling](https://neon.com/docs/connect/connection-pooling)
@@ -103,7 +104,7 @@ dbmate --version
 - [ ] Create a Google Cloud OAuth web client per environment as needed. Register exact local and public origins. Plan the minimal sign-in scopes and separate `drive.file` consent. Enter public provider IDs in Admin Settings during setup. Enable the Drive API on the project used for file transfers and stay within its no-cost Standard Tier. [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/overview) · [Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
 - [ ] When preparing email, use a dedicated Gmail sender with 2-Step Verification and an app password where the account supports it. Keep SMTP credentials server-side and test only with agreed recipients. For push, use Firebase Cloud Messaging on Spark, record the public browser values and web push public key, and provision the Firebase Admin credential separately. [Gmail app passwords](https://support.google.com/accounts/answer/185833) · [Firebase web messaging](https://firebase.google.com/docs/cloud-messaging/web/get-started)
 
-## Phase 5 · API-PH-05 · Build the first platform slice
+## Phase 5 · SETUP-PH-05 · Build the first platform slice
 
 - [ ] Follow the API runbook through health, migrations, session endpoints, setup, and the public and session-scoped settings read models. Keep migration execution outside application startup.
 - [ ] Follow the web runbook through shared design primitives, the shell, direct tool routes, Google sign-in, catalog, Zustand, and the query queue. Use a small synthetic tool or fixtures to exercise the platform without choosing a launch tool.
@@ -111,7 +112,7 @@ dbmate --version
 - [ ] Demonstrate the first end-to-end loop with a test account. Sign in, open a registered tool, navigate away and back, then change an authorized setting in admin and verify web observes the new value within its freshness policy.
 - [ ] Keep email, Drive, and FCM disabled until their credentials, public settings, integration tests, and environment-specific smoke checks are ready. The platform shell should work while those modules are disabled.
 
-## Phase 6 · API-PH-06 · Verify local development and CI
+## Phase 6 · SETUP-PH-06 · Verify local development and CI
 
 - [ ] Connect the API to the development database and apply migrations via dbmate with the direct URL. Verify an empty database can migrate from the first migration and that a second `up` is a no-op.
 - [ ] Declare `dev` in each application manifest. Configure Vite development servers to rewrite `/api/*` to the local API. Verify that web and admin can access the health route and a nested browser route on reload.
@@ -128,7 +129,7 @@ pnpm --filter @dblue/admin dev
 - [ ] Configure GitHub Actions to check out source, set up pinned Node and pnpm, restore package cache, install from the lockfile, and run the Turbo checks. Use fresh PostgreSQL integration and browser jobs with synthetic fixtures. Install the required Playwright browser in CI and start the app or target the approved preview URL. [Playwright CI](https://playwright.dev/docs/ci)
 - [ ] Keep privileged release credentials out of workflows from untrusted pull requests. Preserve normal formatting checks, generated-contract drift checks, and test reports. Review Playwright traces before sharing them.
 
-## Phase 7 · API-PH-07 · Create the three Vercel projects
+## Phase 7 · SETUP-PH-07 · Create the three Vercel projects
 
 - [ ] In Vercel, import the same repository three times. Set root directories to `apps/api`, `apps/web`, and `apps/admin`; select NestJS, Vite, and Vite respectively. Use Node 24, workspace files outside project roots, and the selected production branch.
 - [ ] Use native NestJS detection and `src/main.ts` for the first API deploy. Use the pinned Turbo build commands from the folder guide for web and admin with `dist` outputs. Confirm a runtime smoke test before relying on any cached API build override. [NestJS on Vercel](https://vercel.com/docs/frameworks/backend/nestjs) · [Turborepo on Vercel](https://vercel.com/docs/monorepos/turborepo)
@@ -137,14 +138,14 @@ pnpm --filter @dblue/admin dev
 - [ ] Push a staging branch after first deployment. Use the stable staging branch URLs for the three projects, connect staging frontends to the staging API, and confirm the API uses staging settings and database credentials. Resolve Preview Deployment Protection through supported project access before testing cross-project rewrites. [Vercel generated URLs](https://vercel.com/docs/deployments/generated-urls)
 - [ ] Complete the first-admin setup separately in each environment. Retire the one-time secret after use. Install the corresponding public provider configuration and verify authenticated admin access on the intended host.
 
-## Phase 8 · API-PH-08 · Configure Cloudflare and verify public delivery
+## Phase 8 · SETUP-PH-08 · Configure Cloudflare and verify public delivery
 
 - [ ] Add web and admin custom domains to their respective Vercel projects. Enter the DNS records Vercel specifies in Cloudflare. Verify ownership and the publicly trusted Vercel origin certificates before enabling proxied records.
 - [ ] Enable Cloudflare proxying and Full (strict) TLS. Preserve Vercel certificate validation and renewal paths. Add the custom hostnames to the corresponding Vercel rewrites, Google authorized origins, and Admin Settings approval lists. [Vercel reverse proxies](https://vercel.com/docs/security/reverse-proxy) · [Cloudflare Full (strict)](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/)
 - [ ] Cache versioned public assets only. Set cache bypass for `/api/*`, SPA HTML, and the push service worker. Verify that hashed assets return an edge hit on repeat requests while protected API responses do not, and the API returns `Cache-Control: private, no-store`.
 - [ ] Test HTTPS, direct and nested routes, same-origin authentication, admin authorization, and request IDs from both public domains. Exercise a fresh deploy to catch stale HTML and missing chunk references. Keep the initial Vercel project URLs available for diagnosis.
 
-## Phase 9 · API-PH-09 · Release, recover, and hand off
+## Phase 9 · SETUP-PH-09 · Release, recover, and hand off
 
 - [ ] Verify the release on staging and record build IDs, applied migration revision, contract revision, settings revision, and test outcomes. Review quota usage across Vercel, Neon, Gmail, Drive, Firebase, and GitHub Actions.
 - [ ] Export a protected backup with `pg_dump` before a high-impact migration and test restoring it into a disposable database. Keep backups encrypted and outside Git. Verify old and new code work through the schema transition.
@@ -172,42 +173,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Ownership and environment inventory
 
-#### API-T-001 · Checkout inventory
+#### SETUP-T-001 · Checkout inventory
 
 - [ ] Run git status and record branch, commit, and existing changes.
 - [ ] Read root and nested contributor guidance.
 - [ ] Confirm which runbook decisions supersede older examples.
 - [ ] Open the foundation work from a clearly identified baseline.
 
-#### API-T-002 · Service ownership
+#### SETUP-T-002 · Service ownership
 
 - [ ] List owners for GitHub, Vercel, Neon, Google, Firebase, and Cloudflare.
 - [ ] Have each owner confirm dashboard access.
 - [ ] Record account recovery and credential rotation responsibility.
 - [ ] Verify free-tier eligibility before onboarding users.
 
-#### API-T-003 · Environment map
+#### SETUP-T-003 · Environment map
 
 - [ ] Write down local, preview, and production hostnames and project names.
 - [ ] Map each frontend to the intended API and database.
 - [ ] Separate publicly visible origin information from credentials.
 - [ ] Review the map before registering any OAuth client.
 
-#### API-T-004 · Scopes and roles
+#### SETUP-T-004 · Scopes and roles
 
 - [ ] List who can deploy, migrate, edit settings, rotate credentials, and restore backups.
 - [ ] Separate application roles from provider administrator access.
 - [ ] Remove privileges that the planned roles do not need.
 - [ ] Use this inventory to check onboarding and offboarding.
 
-#### API-T-005 · Free-tier budgets
+#### SETUP-T-005 · Free-tier budgets
 
 - [ ] Read actual quotas in each relevant account dashboard.
 - [ ] Record the measurement, scope, and reset period.
 - [ ] Set a staging test budget before invoking external providers.
 - [ ] Record the fallback expected if a quota is exhausted.
 
-#### API-T-006 · Scope of first release
+#### SETUP-T-006 · Scope of first release
 
 - [ ] Verify the launcher, auth, settings, and one controlled tool fixture are sufficient.
 - [ ] Record the dependency order across API, admin, and web.
@@ -216,42 +217,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Workstation and git
 
-#### API-T-007 · Install tools
+#### SETUP-T-007 · Install tools
 
 - [ ] Confirm Git, Node, pnpm, dbmate, and PostgreSQL commands resolve on PATH.
 - [ ] Identify outdated duplicate executables.
 - [ ] Restart the shell after installing missing tools.
 - [ ] Record supported versions in the README.
 
-#### API-T-008 · Node consistency
+#### SETUP-T-008 · Node consistency
 
 - [ ] Pin the Node 24 environment at the root.
 - [ ] Confirm the same major on CI and all Vercel projects.
 - [ ] Check which executable a new PowerShell session resolves.
 - [ ] Compare the first Vercel build log with local version output.
 
-#### API-T-009 · pnpm consistency
+#### SETUP-T-009 · pnpm consistency
 
 - [ ] Set a precise packageManager value.
 - [ ] Create workspace globs before dependency installation.
 - [ ] Commit a single root lockfile.
 - [ ] Verify a frozen install succeeds in a clean worktree.
 
-#### API-T-010 · Developer ports
+#### SETUP-T-010 · Developer ports
 
 - [ ] Check which processes use 3000, 5173, and 5174.
 - [ ] Configure strict frontend ports and matching API proxy targets.
 - [ ] Verify health through both frontend origins.
 - [ ] Document any intentional substitutions.
 
-#### API-T-011 · Local secrets
+#### SETUP-T-011 · Local secrets
 
 - [ ] Request access to the approved development credential storage.
 - [ ] Load API and migration credentials into separate appropriate processes.
 - [ ] Verify both browser builds need no secret input.
 - [ ] Check terminal history and staged files for accidental disclosure.
 
-#### API-T-012 · Git and repository integration
+#### SETUP-T-012 · Git and repository integration
 
 - [ ] Confirm the Vercel Hobby source repository is under the required account ownership.
 - [ ] Authorize Vercel to access the private repository.
@@ -260,42 +261,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Workspace foundation and local checks
 
-#### API-T-013 · Root structure
+#### SETUP-T-013 · Root structure
 
 - [ ] Add the private root manifest and pnpm workspace configuration.
 - [ ] Locate the three application roots and shared package roots.
 - [ ] Validate pnpm discovers the intended projects.
 - [ ] Keep independent lockfiles and stray scaffold artifacts out of the repository.
 
-#### API-T-014 · Shared exports
+#### SETUP-T-014 · Shared exports
 
 - [ ] Define public exports for UI, constants, and the generated API client.
 - [ ] Declare workspace dependencies in consuming manifests.
 - [ ] Check dependency resolution from each supported app.
 - [ ] Disallow frontend imports of NestJS implementation and configuration.
 
-#### API-T-015 · Ignore artifacts
+#### SETUP-T-015 · Ignore artifacts
 
 - [ ] Ignore local env files, database exports, deploy metadata, and generated private traces.
 - [ ] Keep placeholder env examples with only authorized variable names.
 - [ ] Inspect staged files before committing.
 - [ ] Check that ignored artifacts are absent from the build cache.
 
-#### API-T-016 · Type configuration
+#### SETUP-T-016 · Type configuration
 
 - [ ] Choose shared strict TypeScript options.
 - [ ] Set separate browser and Node library targets.
 - [ ] Check generated types compile in web and admin.
 - [ ] Verify module resolution agrees with production builds.
 
-#### API-T-017 · Formatting and lint
+#### SETUP-T-017 · Formatting and lint
 
 - [ ] Configure shared ESLint and Prettier checks.
 - [ ] Add scripts to each participating package.
 - [ ] Verify a deliberate lint failure reports the owning package.
 - [ ] Avoid unrelated formatting of planning files.
 
-#### API-T-018 · Fresh-checkout validation
+#### SETUP-T-018 · Fresh-checkout validation
 
 - [ ] Run frozen install from a separate clean checkout.
 - [ ] Start three development servers using README commands.
@@ -304,42 +305,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Turbo and CI
 
-#### API-T-019 · Cache graph
+#### SETUP-T-019 · Cache graph
 
 - [ ] Declare package dependencies, inputs, and build outputs in Turbo.
 - [ ] Run two identical builds and compare artifact restoration.
 - [ ] Edit one shared package and confirm affected outputs invalidate.
 - [ ] Keep migration commands and live smoke tests out of cache reuse.
 
-#### API-T-020 · Shared source checks
+#### SETUP-T-020 · Shared source checks
 
 - [ ] Verify frontends can import and compile source-consumed packages.
 - [ ] Change one UI token and inspect both frontend builds.
 - [ ] Change a generated client type and verify both consumers are rechecked.
 - [ ] Check a shared source change is visible in Vercel builds.
 
-#### API-T-021 · GitHub checks
+#### SETUP-T-021 · GitHub checks
 
 - [ ] Install pinned tools in CI before a frozen dependency install.
 - [ ] Run formatting, lint, type checks, and builds.
 - [ ] Exercise one intentional failing check on a test branch.
 - [ ] Verify the CI job can run without protected server secrets.
 
-#### API-T-022 · Database integration CI
+#### SETUP-T-022 · Database integration CI
 
 - [ ] Use an isolated database credential and environment tag.
 - [ ] Apply approved migrations before synthetic fixtures.
 - [ ] Block destructive fixture reset against production targets.
 - [ ] Check restore or cleanup completed after the test process.
 
-#### API-T-023 · Playwright CI
+#### SETUP-T-023 · Playwright CI
 
 - [ ] Install the browsers used by the selected suite.
 - [ ] Isolate test sessions and use controlled account fixtures.
 - [ ] Run live browser checks fresh in a separate job.
 - [ ] Review reports and traces for private content before sharing.
 
-#### API-T-024 · Generated client drift
+#### SETUP-T-024 · Generated client drift
 
 - [ ] Regenerate OpenAPI from the pinned source revision.
 - [ ] Run the agreed client generator and compare output.
@@ -348,42 +349,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Database and recovery
 
-#### API-T-025 · Neon target selection
+#### SETUP-T-025 · Neon target selection
 
 - [ ] Record region, database, branch, and role for each environment.
 - [ ] Confirm runtime uses a pooled connection and deployment migrations use direct access.
 - [ ] Verify the selected project belongs to the correct operator.
 - [ ] Check no staging service uses the production database.
 
-#### API-T-026 · Runtime role privileges
+#### SETUP-T-026 · Runtime role privileges
 
 - [ ] Grant only required access to owning schemas and operations.
 - [ ] Check the runtime role cannot apply schema DDL.
 - [ ] Verify migration credentials can apply reviewed files.
 - [ ] Record the separate access paths without publishing credentials.
 
-#### API-T-027 · First development migrations
+#### SETUP-T-027 · First development migrations
 
 - [ ] Check current_database and current_user through the direct development connection.
 - [ ] Run dbmate status and note pending revisions.
 - [ ] Apply dbmate up from the repository root.
 - [ ] Verify the status is clean and a second up is uneventful.
 
-#### API-T-028 · Compatibility rehearsal
+#### SETUP-T-028 · Compatibility rehearsal
 
 - [ ] Set up an empty test target and a prior-version target.
 - [ ] Run the pending migrations against both.
 - [ ] Test old and new APIs against the transition schema.
 - [ ] Record compatibility before authorizing a production migration.
 
-#### API-T-029 · Restore exercise
+#### SETUP-T-029 · Restore exercise
 
 - [ ] Take a protected export from an isolated test target.
 - [ ] Restore into a clean disposable target.
 - [ ] Compare representative row counts and revision metadata.
 - [ ] Keep the recovery command and elapsed time in release notes.
 
-#### API-T-030 · Secret rotation rehearsal
+#### SETUP-T-030 · Secret rotation rehearsal
 
 - [ ] Rotate a development runtime credential through approved controls.
 - [ ] Update the API environment and redeploy the correct project.
@@ -392,42 +393,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Provider setup and feature readiness
 
-#### API-T-031 · Google sign-in
+#### SETUP-T-031 · Google sign-in
 
 - [ ] Create a web client for the intended environment.
 - [ ] Register exact authorized origins used by web and admin.
 - [ ] Put approved public identifiers in Admin Settings.
 - [ ] Verify sign-in with controlled accounts on both hosts.
 
-#### API-T-032 · Google Drive
+#### SETUP-T-032 · Google Drive
 
 - [ ] Enable Drive API in the proper Google project.
 - [ ] Check the consent flow requests only drive.file for uploads.
 - [ ] Test with a private synthetic file owned by an approved account.
 - [ ] Record revoked access and quota failure behavior.
 
-#### API-T-033 · Gmail SMTP
+#### SETUP-T-033 · Gmail SMTP
 
 - [ ] Verify dedicated sender and app-password eligibility.
 - [ ] Store the credential only in the target API environment.
 - [ ] Approve a test recipient and HTML template.
 - [ ] Verify a controlled send from the deployed function.
 
-#### API-T-034 · Firebase Cloud Messaging
+#### SETUP-T-034 · Firebase Cloud Messaging
 
 - [ ] Configure the Spark project and register the intended web app.
 - [ ] Enter its public web and push configuration in Admin Settings.
 - [ ] Place server credentials in the matching API environment.
 - [ ] Test one opted-in device and a token removal.
 
-#### API-T-035 · Bootstrap first admin
+#### SETUP-T-035 · Bootstrap first admin
 
 - [ ] Select the exact bootstrap host and operator identity.
 - [ ] Share one-time access through an approved channel.
 - [ ] Verify configured origins and Google identity before granting admin.
 - [ ] Retire the setup secret and confirm setup cannot reopen.
 
-#### API-T-036 · Integration readiness flags
+#### SETUP-T-036 · Integration readiness flags
 
 - [ ] Record enabled state and last verified outcome per provider.
 - [ ] Test the shell while optional features are disabled.
@@ -436,42 +437,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Vercel and preview
 
-#### API-T-037 · Deploy API preset
+#### SETUP-T-037 · Deploy API preset
 
 - [ ] Set apps/api root, NestJS preset, Node 24, and production branch.
 - [ ] Set Production startup credentials before first import deployment.
 - [ ] Verify native NestJS detection and correct commit.
 - [ ] Record the generated API URL and health response.
 
-#### API-T-038 · Deploy workspace preset
+#### SETUP-T-038 · Deploy workspace preset
 
 - [ ] Set apps/web root, Vite preset, Turbo workspace build, and dist output.
 - [ ] Enable required source beyond project root.
 - [ ] Configure the host-scoped API rewrite and route fallbacks.
 - [ ] Verify a nested URL works with direct navigation.
 
-#### API-T-039 · Deploy admin preset
+#### SETUP-T-039 · Deploy admin preset
 
 - [ ] Set apps/admin root, Vite preset, matching Turbo filter, and dist output.
 - [ ] Use its own Vercel project and API host rewrite.
 - [ ] Verify /manage/settings reload and unauthenticated redirect.
 - [ ] Record the separate Vercel admin hostname.
 
-#### API-T-040 · Route staging
+#### SETUP-T-040 · Route staging
 
 - [ ] Deploy the staging branch only after initial project creation.
 - [ ] Find the stable branch aliases for API, web, and admin.
 - [ ] Point staging frontends to staging API and verify settings isolation.
 - [ ] Test preview protection without changing production routing.
 
-#### API-T-041 · Check deployment variables
+#### SETUP-T-041 · Check deployment variables
 
 - [ ] Review API Production and Preview credentials side by side through provider metadata.
 - [ ] Confirm public app settings are read dynamically from Admin Settings.
 - [ ] Verify the latest production and preview deployments used the correct scope.
 - [ ] Redeploy only the affected project when a startup setting changes.
 
-#### API-T-042 · Check Git deployment edges
+#### SETUP-T-042 · Check Git deployment edges
 
 - [ ] Trigger a small API-only staging change and inspect project builds.
 - [ ] Change shared UI and inspect both frontend builds.
@@ -480,42 +481,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Delivery and end-to-end hosting
 
-#### API-T-043 · Bind domains
+#### SETUP-T-043 · Bind domains
 
 - [ ] Add custom domains to the corresponding Vercel projects.
 - [ ] Enter the exact records in Cloudflare.
 - [ ] Verify origin certificates and domain ownership.
 - [ ] Keep the direct project URLs for troubleshooting.
 
-#### API-T-044 · Enable secure proxy
+#### SETUP-T-044 · Enable secure proxy
 
 - [ ] Enable Cloudflare proxying once Vercel verifies origin hosts.
 - [ ] Set Full strict TLS and preserve the certificate validation path.
 - [ ] Verify browser HTTPS on both public frontends.
 - [ ] Detect and resolve redirect loops before live use.
 
-#### API-T-045 · Set cache rules
+#### SETUP-T-045 · Set cache rules
 
 - [ ] Make only versioned public assets cache-eligible.
 - [ ] Bypass API requests, SPA HTML, and the push service worker.
 - [ ] Inspect repeat asset and API requests through Cloudflare.
 - [ ] Check private response headers are preserved.
 
-#### API-T-046 · Configure identity on final origins
+#### SETUP-T-046 · Configure identity on final origins
 
 - [ ] Add public hosts to registered Google origins and approved settings.
 - [ ] Update Vercel host conditions for the actual live hostnames.
 - [ ] Verify separate admin and web session cookies.
 - [ ] Test the initial sign-in and logout flow through Cloudflare.
 
-#### API-T-047 · Test deployment asset rollover
+#### SETUP-T-047 · Test deployment asset rollover
 
 - [ ] Deploy a staging commit that changes a hashed chunk.
 - [ ] Test an existing browser tab and a new session.
 - [ ] Check fresh HTML references reachable assets.
 - [ ] Verify no private browser data enters CDN cache.
 
-#### API-T-048 · Compare failure layers
+#### SETUP-T-048 · Compare failure layers
 
 - [ ] Call health directly and via both frontend rewrites.
 - [ ] Check status, content type, and cache headers at each hop.
@@ -524,42 +525,42 @@ Use these checklists while performing the phases above. Track execution status a
 
 ### Release and operations
 
-#### API-T-049 · Draft release record
+#### SETUP-T-049 · Draft release record
 
 - [ ] Record commit, project deployments, migration revision, and settings revision.
 - [ ] Link staging evidence for both app hosts and the API.
 - [ ] Confirm integration enablement and provider quotas.
 - [ ] Name the person responsible for stopping or reversing the rollout.
 
-#### API-T-050 · Migrate and release
+#### SETUP-T-050 · Migrate and release
 
 - [ ] Verify the intended database using non-secret metadata.
 - [ ] Apply compatible migrations before code relies on them.
 - [ ] Deploy affected projects and verify each independently.
 - [ ] Recheck old browser clients during the transition.
 
-#### API-T-051 · Run production smoke
+#### SETUP-T-051 · Run production smoke
 
 - [ ] Use authorized accounts and test records.
 - [ ] Verify sign-in, app navigation, admin denial, and settings visibility.
 - [ ] Test enabled providers within the approved traffic cap.
 - [ ] Record sanitized request IDs and results.
 
-#### API-T-052 · Drill application rollback
+#### SETUP-T-052 · Drill application rollback
 
 - [ ] Find a last compatible release for each Vercel app.
 - [ ] Confirm it can use the current schema.
 - [ ] Roll back in staging and verify routing and authentication.
 - [ ] Record conditions that require a forward fix instead.
 
-#### API-T-053 · Drill settings and CDN recovery
+#### SETUP-T-053 · Drill settings and CDN recovery
 
 - [ ] Restore a staging setting using Admin Settings audit history.
 - [ ] Verify the consumer reads the restored revision.
 - [ ] Revert a controlled staging CDN rule problem.
 - [ ] Keep the two recovery procedures independently reproducible.
 
-#### API-T-054 · Finish operator handoff
+#### SETUP-T-054 · Finish operator handoff
 
 - [ ] Document current tools, commands, and known safe hostnames.
 - [ ] Record release, credential, database backup, and access owners.
@@ -590,11 +591,10 @@ Map the proposed verification IDs to actual approved requirement IDs and executa
 
 | Verification | Acceptance area | Reference tasks | Environment | Expected result |
 | --- | --- | --- | --- | --- |
-| `API-TC-001` | Raw SQL permissions and migration compatibility | API-T-013, API-T-014, API-T-015, API-T-016, API-T-017, API-T-018 | Isolated PostgreSQL | Clean and prior revisions apply, privileges are scoped, and rollback releases connections |
-| `API-TC-002` | Settings revision and safe read models | API-T-019, API-T-020, API-T-021, API-T-022, API-T-023, API-T-024 | Two staging invocations | One concurrent writer wins, stale edits conflict, restore adds audit history, and public fields exclude secrets |
-| `API-TC-003` | Setup, sessions and authorization | API-T-025, API-T-026, API-T-027, API-T-028, API-T-029, API-T-030, API-T-031, API-T-032, API-T-033 | API integration and staging browser | Setup cannot reopen, unauthorized identities are denied, CSRF rejects invalid writes, and other accounts cannot access records |
-| `API-TC-004` | Field projection, cursors and generated contract | API-T-037, API-T-038, API-T-039, API-T-040, API-T-041, API-T-042 | Synthetic PostgreSQL fixtures and CI | Returned data matches approved fields, listing reaches null, duplicate actions remain safe, and client output agrees with OpenAPI |
-| `API-TC-005` | Provider and deployment resilience | API-T-043, API-T-044, API-T-045, API-T-046, API-T-047, API-T-048, API-T-049, API-T-052, API-T-054 | Authorized staging test | Approved provider operations and negative paths produce bounded outcomes, private headers, and sanitized request evidence |
+| `SETUP-TC-001` | Repeatable workspace builds and checks | SETUP-T-007, SETUP-T-012, SETUP-T-020, SETUP-T-024 | Fresh checkout and CI | Frozen install resolves one lockfile, all affected builds succeed, and cache hits preserve correct outputs |
+| `SETUP-TC-002` | Isolated database access and recovery | SETUP-T-025, SETUP-T-027, SETUP-T-028, SETUP-T-029, SETUP-T-030 | Disposable database | Runtime cannot migrate, test migrations are repeatable, and an export restores to the expected revision |
+| `SETUP-TC-003` | Independent deployments and public caching | SETUP-T-037, SETUP-T-038, SETUP-T-039, SETUP-T-040, SETUP-T-044, SETUP-T-045 | Staging Vercel and Cloudflare | Health works through each host, previews stay isolated, public assets can hit cache, and private API responses bypass it |
+| `SETUP-TC-004` | Safe release and recovery | SETUP-T-049, SETUP-T-050, SETUP-T-051, SETUP-T-052, SETUP-T-053, SETUP-T-054 | Staging drill and separately authorized release | Settings can be restored, a compatible rollback is proven, and ownership and test evidence are recorded |
 
 ## Failure, recovery, and closure
 
