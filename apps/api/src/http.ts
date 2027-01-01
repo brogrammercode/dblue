@@ -1,5 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { DatabaseError } from 'pg';
 import { ZodType } from 'zod';
 
 export interface ApiRequest extends Request {
@@ -27,7 +28,13 @@ export class ProblemFilter implements ExceptionFilter {
     const status = error instanceof HttpException ? error.getStatus()
       : parserError?.type === 'entity.too.large' ? 413
       : parserError?.type === 'entity.parse.failed' ? 400 : 500;
-    if (status === 500) console.error(JSON.stringify({ requestId: request.requestId, name: error instanceof Error ? error.name : 'UnknownError' }));
+    if (status === 500) {
+      console.error(JSON.stringify({
+        requestId: request.requestId,
+        name: error instanceof Error ? error.name : 'UnknownError',
+        ...(error instanceof DatabaseError && error.code && /^[A-Z0-9]{5}$/.test(error.code) ? { sqlState: error.code } : {}),
+      }));
+    }
     const payload = error instanceof HttpException ? error.getResponse() : undefined;
     const detail = typeof payload === 'string' ? payload : (payload as { detail?: string; message?: string } | undefined)?.detail
       ?? (payload as { message?: string } | undefined)?.message
