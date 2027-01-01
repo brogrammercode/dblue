@@ -1,8 +1,11 @@
 import 'reflect-metadata';
-import { createApp } from './bootstrap';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { APP_OPTIONS, configureApp } from './bootstrap';
 
 async function bootstrap() {
-  const app = await createApp();
+  const app = await NestFactory.create(AppModule, APP_OPTIONS);
+  configureApp(app);
   await app.listen(process.env.PORT ?? 3000);
 }
 

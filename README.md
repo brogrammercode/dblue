@@ -69,6 +69,12 @@ Vite and NestJS write build artifacts to each app's `dist/`. Commit the OpenAPI 
 
 The owner imports the repository into Vercel with separate projects for `apps/web`, `apps/admin`, and `apps/api`. See the [folder and deployment guide](brainstorming/05-folder-and-file-structure-rules.md). Configure the API project with the pooled Neon credential and a secure one-time setup token, and run the migrations through a separate direct Neon connection before deployment.
 
+For the API project use **NestJS**, root `apps/api`, Node.js `24.x`, and include source outside the root directory. Use the default NestJS build and output settings. The API's `vercel.json` pins the pnpm install and compiles the shared constants before NestJS packaging. If a deployment predates that file and its install log shows `npm install`, set the following **Install Command** in **Settings → Build and Deployment** before retrying an authorized deployment. [Vercel package manager settings](https://vercel.com/docs/package-managers) · [NestJS deployment](https://vercel.com/docs/frameworks/backend/nestjs)
+
+```sh
+npx --yes pnpm@11.22.0 install --frozen-lockfile && npx --yes pnpm@11.22.0 --filter @dblue/constants build
+```
+
 Set the Vercel production branch to `master` on all three projects and configure the `main` preview to use the isolated staging API and database. When Vercel assigns the three preview hostnames, add the same-origin frontend rewrites using the actual hostnames, without schemes:
 
 ```powershell
