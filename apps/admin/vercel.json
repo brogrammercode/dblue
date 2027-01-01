@@ -2,6 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "has": [{ "type": "host", "value": "admindblue\\.vercel\\.app" }],
+      "destination": "https://apidblue-one.vercel.app/api/:path*"
+    },
+    {
       "source": "/manage/:path*",
       "destination": "/index.html"
     },
