@@ -57,7 +57,9 @@ export class TrackerService {
 
   async list(actor: string, query: z.infer<typeof LIST_QUERY>) {
     const requested = [...new Set((query.fields ?? 'id,name,date,status').split(',').map(value => value.trim()))].sort();
-    if (requested.some(key => !Object.hasOwn(FIELDS, key))) throw new BadRequestException('Unknown tracker field.');
+    if (requested.some(key => !Object.prototype.hasOwnProperty.call(FIELDS, key))) {
+      throw new BadRequestException('Unknown tracker field.');
+    }
     const projection = requested.map(key => FIELDS[key as keyof typeof FIELDS]).join(',');
     const config = await this.settings.read();
     const limit = Math.min(query.limit ?? config.LIST_BATCH_SIZE, config.MAX_LIST_BATCH_SIZE);

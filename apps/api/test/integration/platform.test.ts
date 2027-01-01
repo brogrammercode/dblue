@@ -104,6 +104,7 @@ describe('platform over HTTP and PostgreSQL', () => {
     expect(next.nextCursor).toBeNull();
     await as(outsider, 'get', '/trackers?fields=id,name&limit=1&cursor=' + initial.nextCursor).expect(400);
     await as(owner, 'get', '/trackers?fields=owner_id').expect(400);
+    await as(owner, 'get', '/trackers?fields=constructor').expect(400);
   });
 
   it('reports a current streak that began before the visible year', async () => {
