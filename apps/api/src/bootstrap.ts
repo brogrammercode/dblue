@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { HttpException } from '@nestjs/common';
+import { HttpException, type INestApplication, type NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { API_PREFIX, MAX_TRANSPORT_BYTES } from '@dblue/constants';
 import express, { NextFunction, Request, Response } from 'express';
@@ -8,8 +8,13 @@ import { AppModule } from './app.module';
 import { ApiRequest, ProblemFilter } from './http';
 import { SettingsService } from './modules/platform/settings';
 
+export const APP_OPTIONS: NestApplicationOptions = { bodyParser: false, logger: ['error', 'warn'] };
+
 export async function createApp() {
-  const app = await NestFactory.create(AppModule, { bodyParser: false, logger: ['error', 'warn'] });
+  return configureApp(await NestFactory.create(AppModule, APP_OPTIONS));
+}
+
+export function configureApp(app: INestApplication) {
   app.setGlobalPrefix(API_PREFIX.slice(1));
   app.use((req: ApiRequest, res: Response, next: NextFunction) => {
     req.requestId = randomUUID();
