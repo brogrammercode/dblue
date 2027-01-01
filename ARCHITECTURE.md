@@ -1,0 +1,10 @@
+# Architecture
+
+## Approved decisions
+
+| Decision | Approval |
+| --- | --- |
+| DBL-DEC-001 · Shared tracker ownership, member-private progress, per-member/day persistence, web/API/admin and environment boundaries | G2-DRAFT-01 approved by the repository owner after G1-APPROVED-01 |
+| DBL-DEC-002 · Autonomous local and staging implementation sequence | G3-DRAFT-01 approved by the repository owner. Staging requires the owner’s manual Vercel connection. |
+
+See the [approved G2 decision](brainstorming/16-g2-architecture-proposal.md), [approved G3 scope](brainstorming/17-g3-implementation-plan-draft.md), and [Dblue design system](brainstorming/08-design-system.md). Runtime implementation evidence belongs in TEST_REPORT.md.

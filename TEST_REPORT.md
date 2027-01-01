@@ -1,0 +1,19 @@
+# Test report
+
+Environment: Windows, Node 24.22.1, pnpm 11.22.0, Docker PostgreSQL 17; `master` at baseline `3e19d81` with uncommitted implementation changes. Tests use synthetic records and an isolated `dblue_test` database.
+
+| Check | Status | Observed evidence |
+| --- | --- | --- |
+| DBL-TC-001 · Workspace and database | PASSED | Frozen pnpm install and `pnpm exec turbo run build lint typecheck test:unit --continue=always` succeeded. dbmate applied the initial schema on development and test databases. Re-running development migration was a no-op. A test dump restored successfully and reported revision `20270101090000`. |
+| DBL-TC-002 · Identity, policy, and admin | PASSED locally | `pnpm test:integration` passed local authorization, CSRF, bootstrap replay, revision, and audit checks. Playwright used synthetic sessions. The owner separately confirmed live Google sign-in with the initial admin and the second account. |
+| DBL-TC-003 · Tracker API | PASSED | Six PostgreSQL integration tests passed, including per-member and same-day independence, revocation races, ownership, cursor projections, retries and archived behavior, first-admin behavior with the Google dependency stubbed, and a current streak longer than the visible year. Calendar unit tests covered leap days and time zones. |
+| DBL-TC-004 · Browser and UX | PASSED locally | `pnpm test:e2e` passed nine real-browser tests across Chrome, Edge, and a 390px touch viewport. Verified cache reuse and refresh, keyboard heatmap selection, separate heatmaps, admin denial and audit restore. Automated axe checks on the tracker and Settings passed. Full manual assistive-technology coverage was not run. |
+| DBL-TC-005 · Hosted staging | BLOCKED | Owner-side Vercel connection, hosted Neon credentials, actual rewrites, and Google origin registration are pending. |
+
+Generated OpenAPI and TypeScript files matched byte for byte after regeneration. The running development API and both frontend `/api/v1/health` routes responded successfully. Admin bootstrap reported setup available with no Google client configured. `pnpm audit --prod` reported no known vulnerabilities at the time of the check. No production deployment or external send was attempted.
+
+**DBL-T-007 — Tailwind styling:** `pnpm exec turbo run build lint typecheck --continue=always` passed all 11 tasks. `pnpm test:e2e` passed all nine Chrome, Edge, and compact viewport cases, including the computed Tailwind button color and the existing axe checks. The shared Tailwind theme is the only authored stylesheet under `apps` and `packages`.
+
+**DBL-T-002 — First-admin setup validation:** Admin lint, typecheck, and build passed. A synthetic request through `http://localhost:5174/api/v1/setup/complete` verified HTTP 400 with the `setupToken` field error for short input and HTTP 403 for a correctly shaped wrong secret. The supplied public client ID and local origins passed input validation. The live sign-in retry remains unverified.
+
+**DBL-TC-002 — Live Google follow-up:** The owner reported that first-admin setup and the second account worked. A live GET to `/api/v1/bootstrap` through the admin origin confirmed setup closed and a Google client configured. The consumed local setup token was removed and the API restarted. Health checks on the API and both frontend origins passed after restart, and the web health endpoint responded again after the second account report.
