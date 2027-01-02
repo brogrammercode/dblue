@@ -244,6 +244,61 @@
             "cookie": []
           }
         ]
+      },
+      "patch": {
+        "operationId": "AuthController_updateMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "avatarUrl": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/auth/logout": {
@@ -1923,13 +1978,18 @@
           },
           "admin": {
             "type": "boolean"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "email",
           "name",
-          "admin"
+          "admin",
+          "avatarUrl"
         ],
         "additionalProperties": false
       },
@@ -1953,6 +2013,10 @@
           },
           "linked": {
             "type": "boolean"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -1961,7 +2025,8 @@
           "name",
           "admin",
           "enabled",
-          "linked"
+          "linked",
+          "avatarUrl"
         ],
         "additionalProperties": false
       },
@@ -2363,12 +2428,17 @@
           },
           "email": {
             "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "name",
-          "email"
+          "email",
+          "avatarUrl"
         ],
         "additionalProperties": false
       },

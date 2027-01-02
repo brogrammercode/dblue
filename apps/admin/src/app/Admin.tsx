@@ -6,6 +6,7 @@ import { api, ApiError, type Account, type AdminAccount, type Audit, type Bootst
 import { AUTH_ERROR_MESSAGES, type AuthErrorCode, QUERY_KEYS, SETTING_KEYS } from '@dblue/constants';
 import {
   AuthLayout,
+  Avatar,
   Badge,
   BrandMark,
   Button,
@@ -16,6 +17,8 @@ import {
   InputField,
   Label,
   Panel,
+  ProfileCard,
+  ProfileDialog,
   SidebarSection,
   Skeleton,
   TagChip,
@@ -30,7 +33,19 @@ export function Admin() {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  const [profileOpen, setProfileOpen] = useState(false);
   const session = useQuery({ queryKey: [QUERY_KEYS.SESSION], queryFn: ({ signal }) => api<Account>('/me', { signal }) });
+  const updateProfile = useMutation({
+    mutationFn: (payload: { name: string; avatarUrl: string | null }) =>
+      api<Account>('/me', { method: 'PATCH', body: payload }),
+    onSuccess: async updated => {
+      cache.setQueryData([QUERY_KEYS.SESSION], updated);
+      setProfileOpen(false);
+      toast.success('Profile updated');
+      await cache.invalidateQueries({ queryKey: [QUERY_KEYS.ACCOUNTS] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const bootstrap = useQuery({ queryKey: [QUERY_KEYS.BOOTSTRAP], enabled: !session.data?.admin, queryFn: ({ signal }) => api<Bootstrap>('/bootstrap', { signal }) });
   const logout = useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
@@ -109,14 +124,6 @@ export function Admin() {
       sidebarLabel="Administration"
       title={headerTitle}
       headerMeta={<TagChip>Admin</TagChip>}
-      headerActions={
-        <>
-          <span className="hidden truncate text-[12.5px] text-text-muted sm:inline">{window.location.hostname}</span>
-          <Button variant="secondary" className="h-8 min-h-8 rounded-[7px] px-2.5 py-1 text-[12.5px]" pending={logout.isPending} onClick={() => logout.mutate()}>
-            Sign out
-          </Button>
-        </>
-      }
       rail={
         <>
           <NavLink to="/manage/settings" title="Settings" aria-label="Settings" className={railItemClassName}>
@@ -171,7 +178,12 @@ export function Admin() {
         </SidebarSection>
       }
       sidebarFooter={
-        <div className="truncate text-[12px] text-text-muted">{identity.email}</div>
+        <ProfileCard
+          name={identity.name}
+          email={identity.email}
+          avatarUrl={identity.avatarUrl}
+          onEdit={() => setProfileOpen(true)}
+        />
       }
     >
       <Routes>
@@ -180,6 +192,16 @@ export function Admin() {
         <Route path="/manage/access" element={<Access accountId={identity.id} />} />
         <Route path="*" element={<Navigate to="/manage/settings" replace />} />
       </Routes>
+      <ProfileDialog
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        name={identity.name}
+        email={identity.email}
+        avatarUrl={identity.avatarUrl}
+        pending={updateProfile.isPending}
+        onSave={payload => updateProfile.mutate(payload)}
+        onError={message => toast.error(message)}
+      />
       <ToastViewport />
     </WorkspaceShell>
   );
@@ -812,12 +834,7 @@ function Access({ accountId }: { accountId: string }) {
                 className="grid grid-cols-1 items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors hover:bg-[#fafafb] md:min-h-[56px] md:grid-cols-[minmax(200px,1.4fr)_minmax(200px,1.4fr)_auto]"
               >
                 <span className="inline-flex min-w-0 items-center gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="inline-grid size-7 shrink-0 place-items-center rounded-full border border-border bg-muted text-[11px] font-semibold text-text"
-                  >
-                    {actorInitials(account.name || account.email)}
-                  </span>
+                  <Avatar src={account.avatarUrl} name={account.name || account.email} size="sm" />
                   <span className="truncate text-[13px] font-medium text-text">{account.name}</span>
                 </span>
                 <span className="truncate text-[13px] text-text-muted">{account.email}</span>
@@ -938,12 +955,7 @@ function Access({ accountId }: { accountId: string }) {
               {items.map(account => (
                 <li key={account.id} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="inline-flex min-w-0 items-center gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      className="inline-grid size-9 shrink-0 place-items-center rounded-full border border-border bg-muted text-[12px] font-semibold text-text"
-                    >
-                      {actorInitials(account.name || account.email)}
-                    </span>
+                    <Avatar src={account.avatarUrl} name={account.name || account.email} size="lg" />
                     <span className="grid min-w-0">
                       <span className="truncate text-[13.5px]/5 font-medium text-text">{account.name}</span>
                       <span className="truncate text-[12px]/4 text-text-muted">{account.email}</span>

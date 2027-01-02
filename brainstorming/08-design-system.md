@@ -8,11 +8,18 @@ This is the canonical, living design system for **Dblue Web**, **Dblue Admin**, 
 
 ## 1. Design Principles
 
-1. **Neutral monochrome light mode:** Surfaces use crisp neutral cool-gray chrome (`#F5F6F8`), pure white working panels (`#FFFFFF`), subtle hairlines (`#EAECEE`), and solid near-black primary actions (`#18181B`). Color is reserved strictly for semantic status/feedback (toast emerald `#05C46B`, destructive red `#D92D20` / `#F6E3E3` / `#E8A0A0`, danger `#9A2925` / `#FCE8E7`), the **GitHub green contribution heatmap intensity scale** (`#EBEDF0` → `#9BE9A8` → `#40C463` → `#30A14E` → `#216E39`), and provider marks (official Google `G`).
+1. **Neutral monochrome light mode:** Surfaces use crisp neutral cool-gray chrome (`#F5F6F8`), pure white working panels (`#FFFFFF`), subtle hairlines (`#EAECEE`), and solid near-black primary actions (`#18181B`). Use color for status and feedback, the GitHub green heatmap scale, provider marks, and the blue Web and red Admin dinosaur marks.
+
 2. **Spatial separation of concerns:** Navigation, entity selection, primary reading/visualization, and contextual create/edit/inspect workflows each have a fixed architectural zone. Never pile inline edit forms onto primary canvases.
 3. **Calm density & left alignment:** Main content aligns left directly beneath the top bar toggle (`w-full px-4 py-5 md:px-6 md:py-6`), never centered with wide drifting gutters (`mx-auto`).
 4. **Pure-white inputs & exact control parity:** Every input (`text`, `number`, `date`, `password`, including `readOnly`) and every primary/secondary/ghost button shares the exact `40px` (`h-10` / `min-h-10`) height, `9px` corner radius, and `13.5px` medium typography.
 5. **Accessible by default:** WCAG 2.1 AA contrast (`>= 4.5:1` for text), visible `#275BB5` focus rings, native keyboard navigation (`Escape`, arrow keys, `Tab`), and semantic landmarks.
+
+### App branding
+
+Use the shared `BrandMark` on sign-in and in app navigation. Web serves the blue dinosaur from `apps/web/public/dinosaur.png`. Admin serves the red dinosaur from `apps/admin/public/dinosaur.png`. The marks use a transparent square canvas with the dinosaur only. Use the 24px mark beside text and the app-specific 16px, 32px, and 48px favicon in browser tabs. Action and tool icons retain their own meaning.
+
+The built-in image generator used the owner-supplied image as the edit target. The prompt requested the upright dinosaur silhouette and eyes, with text and background removed, a blue or red fill, and a transparent square canvas. The assets were sized for the app and browser icons.
 
 ---
 
@@ -48,8 +55,8 @@ All authenticated Web and Admin screens — and every future tool or module — 
 | Zone | Width / Breakpoint | Purpose & Contract |
 | --- | --- | --- |
 | **Zone 1 · Icon Rail** | `52px`, `hidden md:flex` | Global app switcher & top-level destinations (`All tools`, enabled tools on Web; `Settings`, `Audit history`, `Access` on Admin). Top slot = destinations; bottom slot (`mt-auto`) = utility/sign-out. Icons are `size-[18px]` (`strokeWidth={1.6}`) inside `size-9 rounded-[8px]` controls. Active state: `#E8EAED` fill + `#111113` icon (no colored side stripe). |
-| **Zone 2 · Secondary Sidebar** | `272px`, `hidden md:flex` (collapsible via `PanelLeft`) | **Contextual entity browser ONLY — never "open browser tabs".** On root launchers (`/`), lists available tools. Inside a multi-record tool (e.g., Consistency Tracker), lists **that tool's entities** (e.g., active/archived trackers, projects, collections) with a `← All tools` return link, optional `Active`/`Archived` segmented toggle, collapsible `SidebarSection` header with `+` create icon, cursor pagination, and active `#E8EAED` highlight. |
-| **Zone 3 · Primary Canvas** | `flex-1 min-w-0` | Holds the `52px` integrated top bar (`PanelLeft` toggle, active view title, `TagChip` context chip, right-aligned account/host + compact `h-8` `Sign out`), optional `ContextTabs` sub-header (`40px`), and left-aligned scrollable content canvas (`w-full px-4 py-5 md:px-6 md:py-6 gap-5`). |
+| **Zone 2 · Secondary Sidebar** | `272px`, `hidden md:flex` (collapsible via `PanelLeft`) | **Contextual entity browser ONLY — never "open browser tabs".** On root launchers (`/`), lists available tools. Inside a multi-record tool (e.g., Consistency Tracker), lists **that tool's entities** (e.g., active/archived trackers, projects, collections) with a `← All tools` return link, optional `Active`/`Archived` segmented toggle, collapsible `SidebarSection` header with `+` create icon, cursor pagination, and active `#E8EAED` highlight. Bottom footer slot holds the **compact `ProfileCard`** (circular `Avatar`, name, email, and `Edit profile` button opening `ProfileDialog`). |
+| **Zone 3 · Primary Canvas** | `flex-1 min-w-0` | Holds the `52px` integrated top bar (`PanelLeft` toggle, active view title, and `TagChip` context chip — **no duplicate user name or `Sign out` button**, since sign-out lives in Zone 1 rail bottom and profile lives in Zone 2 footer), optional `ContextTabs` sub-header (`40px`), and left-aligned scrollable content canvas (`w-full px-4 py-5 md:px-6 md:py-6 gap-5`). |
 | **Zone 4 · Right Inspector (`SidePanel`)** | `380px`, docked `>= lg`; slide-over drawer `< lg` | **Full-height secondary view for ALL contextual create, edit, member management, and record/day inspection workflows.** Inside the white workspace sheet with `border-l border-[#EAECEE]`. Contains a `52px` header (`title`, optional `badge`/`description`, `X` close button), independently scrollable body (`p-5 gap-4`), and optional sticky footer bar (`border-t px-5 py-3.5`). Closes on `Escape`, close button, or `< lg` backdrop tap. |
 
 ### Responsive Breakpoints
@@ -325,7 +332,7 @@ Defined in [theme.css](../packages/ui/src/theme.css).
 
 ### Reusable `@dblue/ui` Primitives
 - **Shell & layout:** `WorkspaceShell`, `SidePanel`, `ContextTabs`, `ContextTab`, `SidebarSection`, `BrandMark`, `TopBarButton`, `AuthLayout`, `Dialog`
-- **Data & chrome:** `Panel`, `CompactCard`, `TagChip`, `SidebarBadge`, `SidebarCount`, `ShortcutHint`, `Badge`
+- **Data & chrome:** `Panel`, `CompactCard`, `Avatar`, `ProfileCard`, `ProfileDialog`, `TagChip`, `SidebarBadge`, `SidebarCount`, `ShortcutHint`, `Badge`
 - **Controls & inputs:** `Button`, `GoogleButton`, `InputField`, `Checkbox`, `Label`, `AuthDivider`
 - **Feedback:** `ToastViewport` / `toast`, `ConfirmDialog`, `ActionMenu` (`ActionMenuGroup`, `ActionMenuItem`, `ActionMenuSeparator`, `HoldToDeleteItem`), `Skeleton`, `SkeletonBlock` (`Alert` retained as legacy export only — never use for errors)
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, ChartNoAxesColumnIncreasing, LayoutGrid, LogOut } from 'lucide-react';
@@ -10,6 +10,8 @@ import {
   Button,
   GoogleButton,
   Panel,
+  ProfileCard,
+  ProfileDialog,
   SidebarCount,
   SidebarSection,
   Skeleton,
@@ -37,7 +39,19 @@ export function App() {
   const slotInspectorLabel = useWorkspace(state => state.inspectorLabel);
   const slotOnCloseInspector = useWorkspace(state => state.onCloseInspector);
   const clear = useWorkspace(state => state.clear);
+  const [profileOpen, setProfileOpen] = useState(false);
   const session = useQuery({ queryKey: [QUERY_KEYS.SESSION], retry: false, queryFn: ({ signal }) => api<Account>('/me', { signal }) });
+  const updateProfile = useMutation({
+    mutationFn: (payload: { name: string; avatarUrl: string | null }) =>
+      api<Account>('/me', { method: 'PATCH', body: payload }),
+    onSuccess: async updated => {
+      cache.setQueryData([QUERY_KEYS.SESSION], updated);
+      setProfileOpen(false);
+      toast.success('Profile updated');
+      await cache.invalidateQueries({ queryKey: [QUERY_KEYS.MEMBERS] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const workspace = useQuery<Workspace>({
     queryKey: [QUERY_KEYS.WORKSPACE, session.data?.id], enabled: Boolean(session.data),
     staleTime: query => query.state.data?.workspaceStaleMs ?? 0,
@@ -136,14 +150,6 @@ export function App() {
       sidebarLabel={inTool ? 'Tool entities' : 'Workspace navigation'}
       title={headerTitle}
       headerMeta={<TagChip>{inTool ? 'Tool' : 'Workspace'}</TagChip>}
-      headerActions={
-        <>
-          <span className="hidden truncate text-[12.5px] text-text-muted sm:inline">{user.name}</span>
-          <Button variant="secondary" className="h-8 min-h-8 rounded-[7px] px-2.5 py-1 text-[12.5px]" pending={logout.isPending} onClick={() => logout.mutate()}>
-            Sign out
-          </Button>
-        </>
-      }
       rail={
         <>
           <Link to="/" title="All tools" aria-label="All tools" aria-current={!inTool ? 'page' : undefined} className={railItemClassName}>
@@ -176,7 +182,12 @@ export function App() {
       }
       sidebar={(inTool && slotSidebar) ? slotSidebar : defaultSidebar}
       sidebarFooter={
-        <div className="truncate text-[12px] text-text-muted">{user.email}</div>
+        <ProfileCard
+          name={user.name}
+          email={user.email}
+          avatarUrl={user.avatarUrl}
+          onEdit={() => setProfileOpen(true)}
+        />
       }
       subHeader={inTool ? slotSubHeader : undefined}
       inspector={inTool ? slotInspector : undefined}
@@ -237,6 +248,16 @@ export function App() {
         <Route path={TOOL_PATH + '/*'} element={toolAvailable && queue && workspace.data ? <Suspense fallback={<Skeleton />}><Consistency account={user} policy={workspace.data} queue={queue} /></Suspense> : <Panel title="This tool is unavailable"><Button asChild variant="ghost" className="justify-self-start"><Link to="/">Return to all tools</Link></Button></Panel>} />
         <Route path="*" element={<Panel title="Page not found"><Button asChild variant="ghost" className="justify-self-start"><Link to="/">Return to all tools</Link></Button></Panel>} />
       </Routes>}
+      <ProfileDialog
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        name={user.name}
+        email={user.email}
+        avatarUrl={user.avatarUrl}
+        pending={updateProfile.isPending}
+        onSave={payload => updateProfile.mutate(payload)}
+        onError={message => toast.error(message)}
+      />
       <ToastViewport />
     </WorkspaceShell>
   );

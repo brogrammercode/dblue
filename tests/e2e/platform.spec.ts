@@ -203,7 +203,9 @@ test('two users manage per-member repeatable tasks, day modal, visibility, and m
 
     // Run axe accessibility check on the tracker page with modal closed
     await dayDialog.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(owner.page.getByRole('button', { name: new RegExp(today) })).toHaveAttribute('data-level', '2');
+    const completedDay = owner.page.getByRole('button', { name: new RegExp(today) });
+    await expect(completedDay).toHaveAttribute('data-level', '2');
+    await expect(completedDay).toHaveCSS('background-color', 'rgb(64, 196, 99)');
     expect((await new AxeBuilder({ page: owner.page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
 
     // Invite member & confirm independent empty task set

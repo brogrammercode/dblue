@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, HttpException, Injectable, Module, Post, Query, Req, Res, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, HttpException, Injectable, Module, Patch, Post, Query, Req, Res, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -21,8 +21,28 @@ const SETUP_START = z.strictObject({
   origins: ORIGIN_LIST,
 });
 const EMPTY_BODY = z.strictObject({});
+const safeAvatarUrl = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (!trimmed.startsWith('https://') || trimmed.length > 2048) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+};
+const UPDATE_PROFILE = z.strictObject({
+  name: z.string().trim().min(1).max(120).optional(),
+  avatarUrl: z.union([z.string().trim().max(2048), z.null()]).optional()
+    .refine(val => val === undefined || val === null || val === '' || safeAvatarUrl(val) !== null, {
+      message: 'Enter a valid https:// avatar URL.',
+    })
+    .transform(val => (val === undefined ? undefined : val === null || val === '' ? null : safeAvatarUrl(val))),
+}).refine(value => value.name !== undefined || value.avatarUrl !== undefined, 'Provide a name or avatar URL.');
 
-export type Account = { id: string; email: string; display_name: string; is_admin: boolean };
+export type Account = { id: string; email: string; display_name: string; is_admin: boolean; avatar_url: string | null };
 type SessionRow = Account & { csrf_digest: string };
 type OAuthAttemptRow = {
   state_digest: string;
@@ -44,7 +64,13 @@ const digestEqual = (raw: string, expectedDigest: string) =>
   expectedDigest.length === 64 && timingSafeEqual(Buffer.from(digest(raw)), Buffer.from(expectedDigest));
 const token = () => randomBytes(32).toString('base64url');
 const pkceChallenge = (verifier: string) => createHash('sha256').update(verifier).digest('base64url');
-export const publicAccount = (account: Account) => ({ id: account.id, email: account.email, name: account.display_name, admin: account.is_admin });
+export const publicAccount = (account: Account) => ({
+  id: account.id,
+  email: account.email,
+  name: account.display_name,
+  admin: account.is_admin,
+  avatarUrl: account.avatar_url ?? null,
+});
 
 @Injectable()
 export class AuthService {
@@ -202,7 +228,13 @@ export class AuthService {
       throw new UnauthorizedException('Google could not verify this sign-in.');
     }
     const email = payload.email.toLowerCase();
-    return { sub: payload.sub, email, name: (payload.name ?? email).slice(0, 120), trustedEmail: email.endsWith('@gmail.com') || Boolean(payload.hd) };
+    return {
+      sub: payload.sub,
+      email,
+      name: (payload.name ?? email).slice(0, 120),
+      avatarUrl: safeAvatarUrl(payload.picture),
+      trustedEmail: email.endsWith('@gmail.com') || Boolean(payload.hd),
+    };
   }
 
   async callback(request: Request, response: Response, query: { code?: unknown; state?: unknown; error?: unknown }): Promise<string> {
@@ -245,8 +277,8 @@ export class AuthService {
           const setupState = await client.query<{ completed: boolean }>('SELECT completed FROM platform.setup WHERE singleton FOR UPDATE');
           if (setupState.rows[0].completed) throw new ConflictException('Setup has already been completed.');
           const created = await client.query<Account>(
-            'INSERT INTO platform.accounts(google_sub,email,display_name,is_admin) VALUES($1,$2,$3,true) RETURNING id,email,display_name,is_admin',
-            [identity.sub, identity.email, identity.name],
+            'INSERT INTO platform.accounts(google_sub,email,display_name,is_admin,avatar_url) VALUES($1,$2,$3,true,$4) RETURNING id,email,display_name,is_admin,avatar_url',
+            [identity.sub, identity.email, identity.name, identity.avatarUrl],
           );
           await client.query("UPDATE platform.settings SET value=$1 WHERE key='GOOGLE_CLIENT_ID'", [JSON.stringify(attempt.client_id)]);
           await client.query("UPDATE platform.settings SET value=$1 WHERE key='APPROVED_ORIGINS'", [JSON.stringify(allowedOrigins)]);
@@ -269,15 +301,24 @@ export class AuthService {
 
       const account = await this.db.transaction(async client => {
         const found = await client.query<Account & { google_sub: string | null }>(
-          'SELECT id,email,display_name,is_admin,google_sub FROM platform.accounts WHERE enabled AND (google_sub=$1 OR ($3 AND google_sub IS NULL AND email=$2)) FOR UPDATE',
+          'SELECT id,email,display_name,is_admin,avatar_url,google_sub FROM platform.accounts WHERE enabled AND (google_sub=$1 OR ($3 AND google_sub IS NULL AND email=$2)) FOR UPDATE',
           [identity.sub, identity.email, identity.trustedEmail],
         );
         const row = found.rows[0];
         if (!row) throw new ForbiddenException('This account has not been admitted.');
         if (row.google_sub === null) {
-          await client.query('UPDATE platform.accounts SET google_sub=$1,display_name=$2 WHERE id=$3', [identity.sub, identity.name, row.id]);
+          const nextAvatar = identity.avatarUrl ?? row.avatar_url;
+          await client.query(
+            'UPDATE platform.accounts SET google_sub=$1,display_name=$2,avatar_url=$3 WHERE id=$4',
+            [identity.sub, identity.name, nextAvatar, row.id],
+          );
+          return { ...row, display_name: identity.name, avatar_url: nextAvatar };
         }
-        return { ...row, display_name: row.google_sub ? row.display_name : identity.name };
+        if (!row.avatar_url && identity.avatarUrl) {
+          await client.query('UPDATE platform.accounts SET avatar_url=$1 WHERE id=$2', [identity.avatarUrl, row.id]);
+          return { ...row, avatar_url: identity.avatarUrl };
+        }
+        return row;
       });
       await this.issue(request, response, account);
       return '/';
@@ -309,7 +350,7 @@ export class AuthService {
     if (!session) throw new UnauthorizedException('Sign in to continue.');
     const config = await this.settings.read(options.write || options.admin);
     const { rows } = await this.db.query<SessionRow>(`
-      SELECT a.id,a.email,a.display_name,a.is_admin,s.csrf_digest
+      SELECT a.id,a.email,a.display_name,a.is_admin,a.avatar_url,s.csrf_digest
       FROM platform.sessions s JOIN platform.accounts a ON a.id=s.account_id
       WHERE s.digest=$1 AND s.expires_at>now() AND s.last_seen_at>now()-$2::int*interval '1 minute' AND a.enabled
     `, [digest(session), config.SESSION_IDLE_MINUTES]);
@@ -323,6 +364,16 @@ export class AuthService {
     }
     await this.db.query("UPDATE platform.sessions SET last_seen_at=now() WHERE digest=$1 AND last_seen_at<now()-interval '1 minute'", [digest(session)]);
     return user;
+  }
+
+  async updateProfile(account: Account, input: { name?: string; avatarUrl?: string | null }) {
+    const nextName = input.name ?? account.display_name;
+    const nextAvatar = input.avatarUrl !== undefined ? input.avatarUrl : account.avatar_url;
+    const { rows } = await this.db.query<Account>(
+      'UPDATE platform.accounts SET display_name=$2, avatar_url=$3 WHERE id=$1 RETURNING id,email,display_name,is_admin,avatar_url',
+      [account.id, nextName, nextAvatar],
+    );
+    return publicAccount(rows[0]);
   }
 
   async logout(request: Request, response: Response) {
@@ -373,6 +424,12 @@ export class AuthController {
   @Get('me')
   async me(@Req() request: Request) {
     return publicAccount(await this.auth.require(request));
+  }
+
+  @Patch('me')
+  async updateMe(@Req() request: Request, @Body() body: unknown) {
+    const account = await this.auth.require(request, { write: true });
+    return this.auth.updateProfile(account, parse(UPDATE_PROFILE, body));
   }
 
   @Post('auth/logout')

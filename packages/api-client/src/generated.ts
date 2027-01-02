@@ -82,7 +82,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["AuthController_updateMe"];
         trace?: never;
     };
     "/api/v1/auth/logout": {
@@ -430,6 +430,7 @@ export interface components {
             email: string;
             name: string;
             admin: boolean;
+            avatarUrl: string | null;
         };
         AdminAccount: {
             id: string;
@@ -438,6 +439,7 @@ export interface components {
             admin: boolean;
             enabled: boolean;
             linked: boolean;
+            avatarUrl: string | null;
         };
         Bootstrap: {
             googleClientId: string | null;
@@ -535,6 +537,7 @@ export interface components {
             id: string;
             name: string;
             email: string;
+            avatarUrl: string | null;
         };
         Setting: {
             key: string;
@@ -726,6 +729,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    AuthController_updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    avatarUrl?: string | null;
+                };
+            };
+        };
         responses: {
             /** @description Successful response */
             200: {
