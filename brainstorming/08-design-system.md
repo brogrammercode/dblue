@@ -4,7 +4,7 @@ This is the living design system for Web and Admin. **Standing rule:** every vis
 
 ## Reference direction
 
-Neutral monochrome light-mode SaaS design inspired by the centered auth card reference (`Signup UI with Multiple Auth Options`): crisp cool-gray canvas with a subtle faded square grid, pure white bordered cards with `16px` corners and soft elevation, a lightly tinted `#F8F8F8` card footer strip, **Inter** typography, crisp `40px` bordered inputs, `#FFFFFF` outline buttons, and dark slate-to-obsidian vertical gradient primary buttons.
+Neutral monochrome light-mode SaaS design inspired by the centered auth card reference (`Signup UI with Multiple Auth Options`): crisp cool-gray canvas with a subtle faded square grid, pure white bordered cards with `16px` corners and soft elevation, a lightly tinted `#F8F8F8` card footer strip, **Inter** typography, crisp `40px` / `9px`-radius bordered inputs, matching `40px` / `9px`-radius `#FFFFFF` outline buttons, and flat solid `#18181B` primary buttons (no 3D gradient or bevel).
 
 ## Color & surface tokens
 
@@ -50,9 +50,9 @@ Defined in [theme.css](../packages/ui/src/theme.css).
 
 | Variant | Spec |
 | --- | --- |
-| Primary (`variant="primary"`) | `min-h-11` (`44px`), `rounded-[9px]`, white `14px/20px` weight `500` text, vertical gradient `#32353F` → `#23262F` → `#11141C`, `1px solid #0E1017` border, `inset 0 1px 0 rgba(255,255,255,0.14)`, outer shadow `0 1px 2px rgba(15,18,25,0.22)`. |
-| Secondary / outline (`variant="secondary"`) | `min-h-10` (`40px`), `rounded-[9px]`, `#FFFFFF` fill, `1px solid #E6E6E6` border, `#111113` `14px/20px` weight `500` text, shadow `0 1px 2px rgba(0,0,0,0.03)`. Hover `#F9FAFB` with `#D9D9D9` border. |
-| Ghost (`variant="ghost"`) | `min-h-10` (`40px`), `rounded-[9px]`, weight `500`, `#52525B`, hover `#F2F3F5` / `#111113`. |
+| Primary (`variant="primary"`) | `min-h-10` (`40px`, matching inputs), `rounded-[9px]`, flat solid `#18181B` fill (hover `#27272A`, pressed `#09090B`), white `13.5px/20px` weight `500` text, no gradient or inner bevel, outer shadow `0 1px 2px rgba(15,18,25,0.22)`. |
+| Secondary / outline (`variant="secondary"`) | `min-h-10` (`40px`, matching inputs), `rounded-[9px]`, `#FFFFFF` fill, `1px solid #E6E6E6` border, `#111113` `13.5px/20px` weight `500` text, subtle `0 1px 2px rgba(0,0,0,0.02)` shadow matching inputs. Hover `#F9FAFB` with `#D9D9D9` border. |
+| Ghost (`variant="ghost"`) | `min-h-10` (`40px`), `rounded-[9px]`, `13.5px/20px` weight `500`, `#52525B`, hover `#F2F3F5` / `#111113`. |
 | Google sign-in (`GoogleButton`) | Full-width `variant="secondary"` button with the official multicolor Google `G` mark (`18px`) and centered `Continue with Google` label. Triggers the server-side OpenID Connect flow (`POST /api/v1/auth/google/start`). |
 | Heatmap day (`variant="day"`) | `14px` square cell (`rounded-sm`), `#F8F8F8` incomplete, `--color-primary` (`#18181B`) complete. |
 
@@ -75,7 +75,7 @@ Defined in [theme.css](../packages/ui/src/theme.css).
 | --- | --- | --- |
 | Web | Sign-in available | `GoogleButton` + footer: `Invite-only workspace. Ask your admin for access.` |
 | Web | Platform setup required | Explain that first-time setup happens in Admin. |
-| Admin | First-time setup | `Google client ID`, `Allowed origins`, `One-time setup secret` (with visibility toggle), dark gradient `Continue to Google` submit + footer: `First-time setup closes automatically after completion.` |
+| Admin | First-time setup | `Google client ID`, `Google client secret`, `Allowed origins`, `One-time setup secret` (with visibility toggles), flat `#18181B` `Continue to Google` submit + footer: `First-time setup closes automatically after completion.` |
 | Admin | Setup complete | `GoogleButton` + footer: `Admin access is restricted to approved accounts.` |
 | Both | Loading or error | Stable layout, shaped skeletons during initial load, circular spinner during pending actions, inline `Alert` (`#FCE8E7` / `#9A2925`) with fixed safe error messages. |
 

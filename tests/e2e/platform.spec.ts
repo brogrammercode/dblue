@@ -61,13 +61,14 @@ test('shared auth uses one Admin route, exact button styles, and server OIDC red
     if (setup) {
       expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
       const submit = page.getByRole('button', { name: 'Continue to Google' });
-      await expect(submit).toHaveCSS('font-size', '14px');
+      await expect(submit).toHaveCSS('font-size', '13.5px');
       await expect(submit).toHaveCSS('font-weight', '500');
       await expect(submit).toHaveCSS('border-top-left-radius', '9px');
-      await expect(submit).toHaveCSS('height', '44px');
+      await expect(submit).toHaveCSS('height', '40px');
       await expect(submit).toHaveCSS('color', 'rgb(255, 255, 255)');
-      await expect(submit).toHaveCSS('border-top-color', 'rgb(14, 16, 23)');
-      await expect(submit).toHaveCSS('background-image', /linear-gradient/);
+      await expect(submit).toHaveCSS('background-color', 'rgb(24, 24, 27)');
+      await expect(submit).toHaveCSS('background-image', 'none');
+      await expect(submit).toHaveCSS('box-shadow', 'rgba(15, 18, 25, 0.22) 0px 1px 2px 0px');
       const secretInput = page.getByLabel('One-time setup secret');
       await expect(secretInput).toHaveAttribute('type', 'password');
       await page.getByRole('button', { name: 'Show password' }).last().click();
@@ -140,9 +141,10 @@ test('two users check in on the same date with separate heatmaps', async ({ brow
     await owner.page.getByRole('button', { name: 'Create tracker' }).click();
     await expect(owner.page.getByRole('heading', { name: 'Browser consistency' })).toBeVisible();
     await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
-    await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('background-image', /linear-gradient/);
+    await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('background-color', 'rgb(24, 24, 27)');
+    await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('background-image', 'none');
     await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('border-top-left-radius', '9px');
-    await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('height', '44px');
+    await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('height', '40px');
     expect((await new AxeBuilder({ page: owner.page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
     await owner.page.getByLabel('Admitted account email').fill(member.email);
     await owner.page.getByRole('button', { name: 'Add member' }).click();

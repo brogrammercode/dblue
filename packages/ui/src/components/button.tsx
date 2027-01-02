@@ -9,9 +9,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "border-btn-primary-border bg-[linear-gradient(180deg,var(--color-btn-primary-top)_0%,var(--color-btn-primary-mid)_48%,var(--color-btn-primary-bottom)_100%)] text-white shadow-[0_1px_2px_rgba(15,18,25,0.22),inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-[linear-gradient(180deg,var(--color-btn-primary-hover-top)_0%,var(--color-btn-primary-hover-mid)_48%,var(--color-btn-primary-hover-bottom)_100%)]",
+          "border-btn-primary bg-btn-primary text-white shadow-[0_1px_2px_rgba(15,18,25,0.22)] hover:border-btn-primary-hover hover:bg-btn-primary-hover active:border-btn-primary-pressed active:bg-btn-primary-pressed",
         outline:
-          "border-btn-outline-border bg-surface text-text shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-btn-outline-hover-border hover:bg-btn-outline-hover active:bg-[#f3f4f6] aria-expanded:bg-btn-outline-hover aria-expanded:text-text dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border-btn-outline-border bg-surface text-text shadow-[0_1px_2px_rgba(0,0,0,0.02)] hover:border-btn-outline-hover-border hover:bg-btn-outline-hover active:bg-[#f3f4f6] aria-expanded:bg-btn-outline-hover aria-expanded:text-text dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
