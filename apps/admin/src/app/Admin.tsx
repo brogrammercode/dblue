@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, type Account, type Audit, type Bootstrap, type Page, type Setting } from '@dblue/api-client';
+import { api, ApiError, type Account, type Audit, type Bootstrap, type Page, type SecretMeta, type Setting } from '@dblue/api-client';
 import { AUTH_ERROR_MESSAGES, type AuthErrorCode, QUERY_KEYS, SETTING_KEYS } from '@dblue/constants';
 import { Alert, AuthLayout, Badge, Button, Checkbox, GoogleButton, InputField, Item, Label, Panel, Skeleton } from '@dblue/ui';
 
@@ -26,8 +26,12 @@ export function Admin() {
   if (!session.data || session.error) {
     if (location.pathname !== '/sign-in') return <Navigate to="/sign-in" replace />;
     const setup = Boolean(bootstrap.data?.setupAvailable);
-    return <AuthLayout brand="Dblue Admin" title={setup ? 'Set up the first administrator' : 'Sign in to Admin'}
-      description={setup ? 'Enter the workspace settings, then confirm the administrator’s Google account.' : 'Use the Google account approved for administration.'}>
+    return <AuthLayout
+      brand="Dblue Admin"
+      title={setup ? 'Set up the first administrator' : 'Sign in to Admin'}
+      description={setup ? 'Enter the workspace settings, then confirm the administrator’s Google account.' : 'Use the Google account approved for administration.'}
+      footer={<span>{setup ? 'First-time setup closes automatically after completion.' : 'Admin access is restricted to approved accounts.'}</span>}
+    >
       {bootstrap.isPending && <Skeleton label="Loading sign-in" rows={2} />}
       {bootstrap.error && <Alert>{bootstrap.error.message}<Button variant="secondary" onClick={() => void bootstrap.refetch()}>Retry</Button></Alert>}
       {bootstrap.data && !bootstrap.error && <Identity setup={setup} />}
@@ -80,7 +84,7 @@ function Identity({ setup }: { setup: boolean }) {
     onSuccess: ({ authorizationUrl }) => redirectToGoogle(authorizationUrl),
   });
   const startSetup = useMutation({
-    mutationFn: (payload: { clientId: string; origins: string[]; setupToken: string }) =>
+    mutationFn: (payload: { clientId: string; clientSecret: string; origins: string[]; setupToken: string }) =>
       api<{ authorizationUrl: string }>('/setup/start', { method: 'POST', body: payload }),
     onSuccess: ({ authorizationUrl }) => redirectToGoogle(authorizationUrl),
   });
@@ -92,6 +96,7 @@ function Identity({ setup }: { setup: boolean }) {
     startSetup.reset();
     setFormError('');
     const id = String(fields.get('clientId')).trim().replace(/^GOOGLE_CLIENT_ID\s*=\s*/, '');
+    const clientSecret = String(fields.get('clientSecret')).trim().replace(/^GOOGLE_CLIENT_SECRET\s*=\s*/, '');
     const inputOrigins = String(fields.get('origins')).trim();
     const origins = inputOrigins.split(',').map(value => value.trim().replace(/\/$/, '')).filter(Boolean);
     const setupToken = String(fields.get('setupToken')).trim().replace(/^INITIAL_ADMIN_SETUP_TOKEN\s*=\s*/, '');
@@ -100,23 +105,28 @@ function Identity({ setup }: { setup: boolean }) {
       setFormError('Google client ID: enter the Web application client ID ending in .apps.googleusercontent.com.');
       return;
     }
+    if (clientSecret.length < 10 || clientSecret.length > 512) {
+      setFormError('Google client secret: enter the complete client secret from Google Cloud Console.');
+      return;
+    }
     if (!origins.includes(window.location.origin)) {
       setFormError('Allowed origins: include ' + window.location.origin + ' for this admin screen.');
       return;
     }
     if (setupToken.length < 32 || setupToken.length > 256) {
-      setFormError('Enter the complete INITIAL_ADMIN_SETUP_TOKEN configured for this API environment.');
+      setFormError('Enter the complete one-time setup secret stored in the database.');
       return;
     }
-    startSetup.mutate({ clientId: id, origins, setupToken });
+    startSetup.mutate({ clientId: id, clientSecret, origins, setupToken });
   };
   return <>
     {setup ? <form className="grid gap-4" onSubmit={configure}>
-      <InputField label="Google client ID" required name="clientId" value={setupFields.clientId}
+      <InputField label="Google client ID" placeholder="Enter your Google OAuth client ID" required name="clientId" value={setupFields.clientId}
         onChange={event => setSetupFields(previous => ({ ...previous, clientId: event.target.value }))} />
-      <InputField label="Allowed origins, separated by commas" required name="origins" value={setupFields.origins}
+      <InputField label="Google client secret" placeholder="Enter your Google OAuth client secret" required type="password" name="clientSecret" autoComplete="off" />
+      <InputField label="Allowed origins, separated by commas" placeholder="http://localhost:5174, http://localhost:5173" required name="origins" value={setupFields.origins}
         onChange={event => setSetupFields(previous => ({ ...previous, origins: event.target.value }))} />
-      <InputField label="One-time setup secret" required type="password" name="setupToken" autoComplete="off" />
+      <InputField label="One-time setup secret" placeholder="Enter your setup secret" required type="password" name="setupToken" autoComplete="off" />
       <Button type="submit" pending={startSetup.isPending}>Continue to Google</Button>
     </form> : <GoogleButton pending={startLogin.isPending} onClick={() => startLogin.mutate()} />}
     {formError && <Alert>{formError}</Alert>}
@@ -124,7 +134,8 @@ function Identity({ setup }: { setup: boolean }) {
       {activeError?.message ?? callbackError}
       {activeError instanceof ApiError && activeError.fieldErrors.length > 0 && <ul className="list-disc pl-5">
         {activeError.fieldErrors.map(({ field, message }) => {
-          const label = field === 'clientId' ? 'Google client ID' : field === 'setupToken' ? 'One-time setup secret'
+          const label = field === 'clientId' ? 'Google client ID' : field === 'clientSecret' ? 'Google client secret'
+            : field === 'setupToken' ? 'One-time setup secret'
             : field.startsWith('origins') ? 'Allowed origins' : 'Setup request';
           return <li key={field + message}>{label}: {message}</li>;
         })}
@@ -147,7 +158,54 @@ function Settings({ accountId }: { accountId: string }) {
         await Promise.all([cache.invalidateQueries({ queryKey: key }), cache.invalidateQueries({ queryKey: [QUERY_KEYS.AUDIT, accountId] })]);
       }} />)}
     </Panel>)}
+    <SecretsPanel accountId={accountId} />
   </>;
+}
+
+function SecretsPanel({ accountId }: { accountId: string }) {
+  const cache = useQueryClient();
+  const key = [QUERY_KEYS.SECRETS, accountId];
+  const secrets = useQuery({ queryKey: key, queryFn: ({ signal }) => api<SecretMeta[]>('/admin/secrets', { signal }) });
+  return <Panel title="Provider credentials" refreshing={Boolean(secrets.data && secrets.isFetching)}>
+    <p className="text-text-muted">Stored in PostgreSQL and never returned after saving. Enter a new value to set or rotate a credential.</p>
+    {secrets.isPending && <Skeleton rows={2} label="Loading credentials" />}
+    {secrets.error && <Alert>{secrets.error.message} <Button variant="secondary" onClick={() => void secrets.refetch()}>Retry</Button></Alert>}
+    {secrets.data?.map(item => <SecretEditor key={item.key} item={item} onSave={async (value, revision) => {
+      await api('/admin/secrets/' + item.key, { method: 'PUT', body: { value, revision } });
+      await Promise.all([cache.invalidateQueries({ queryKey: key }), cache.invalidateQueries({ queryKey: [QUERY_KEYS.AUDIT, accountId] })]);
+    }} />)}
+  </Panel>;
+}
+
+function SecretEditor({ item, onSave }: { item: SecretMeta; onSave: (value: string, revision: number) => Promise<void> }) {
+  const [draft, setDraft] = useState('');
+  const [revision, setRevision] = useState(item.revision);
+  useEffect(() => { if (!draft) setRevision(item.revision); }, [draft, item.revision]);
+  const write = useMutation({
+    mutationFn: () => onSave(draft, revision),
+    onSuccess: () => setDraft(''),
+  });
+  return <form className="grid max-w-[640px] gap-4 border-t border-border py-3" onSubmit={event => { event.preventDefault(); write.mutate(); }}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="text-[13px] font-medium text-text">{item.label}</span>
+      <Badge variant="secondary">{item.configured ? 'Configured' : 'Not configured'}</Badge>
+    </div>
+    <InputField
+      label={'New value for ' + item.label}
+      type="password"
+      autoComplete="new-password"
+      placeholder={item.configured ? 'Enter a new value to rotate' : 'Enter credential value'}
+      value={draft}
+      onChange={event => { setDraft(event.target.value); if (write.isSuccess) write.reset(); }}
+    />
+    <div className="flex flex-wrap items-center gap-2">
+      <small className="text-text-muted">Revision {item.revision}{write.isSuccess && !draft ? ' · Saved' : ''}</small>
+      <Button type="submit" disabled={!draft.trim() || revision !== item.revision} pending={write.isPending}>Save credential</Button>
+      {draft && <Button variant="ghost" onClick={() => { setDraft(''); setRevision(item.revision); write.reset(); }}>Clear</Button>}
+      {draft && revision !== item.revision && <Button variant="secondary" onClick={() => setRevision(item.revision)}>Review against current revision</Button>}
+    </div>
+    {write.error && <Alert>{write.error.message}</Alert>}
+  </form>;
 }
 
 function SettingEditor({ item, onSave }: { item: Setting; onSave: (value: unknown, revision: number) => Promise<void> }) {

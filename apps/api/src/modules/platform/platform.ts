@@ -1,14 +1,16 @@
-import { BadRequestException, Body, Controller, Get, Injectable, Module, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Injectable, Module, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { TRACKER_ID } from '@dblue/constants';
 import { Database, DatabaseModule } from '../../database/database';
 import { parse } from '../../http';
 import { AuthModule, AuthService } from '../auth/auth';
+import { SecretsService } from './secrets';
 import { SettingsService } from './settings';
 
 const INVITE = z.strictObject({ email: z.email().max(254).transform(value => value.toLowerCase()) });
 const UPDATE = z.strictObject({ value: z.unknown(), revision: z.number().int().positive() });
+const UPDATE_SECRET = z.strictObject({ value: z.string().min(1).max(512), revision: z.number().int().min(0) });
 const AUDIT_CURSOR = z.strictObject({ at: z.iso.datetime(), id: z.uuid() });
 
 @Injectable()
@@ -53,7 +55,12 @@ class PlatformService {
 
 @Controller()
 class PlatformController {
-  constructor(private readonly auth: AuthService, private readonly settings: SettingsService, private readonly service: PlatformService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly settings: SettingsService,
+    private readonly secrets: SecretsService,
+    private readonly service: PlatformService,
+  ) {}
 
   @Get('health')
   health() { return { status: 'ok', service: 'dblue-api', version: 1 }; }
@@ -69,6 +76,19 @@ class PlatformController {
     const actor = await this.auth.require(req, { admin: true, write: true });
     const body = parse(UPDATE, input);
     return this.settings.update(actor.id, key, body.value, body.revision, req.get('origin'));
+  }
+
+  @Get('admin/secrets')
+  async getSecrets(@Req() req: Request) {
+    await this.auth.require(req, { admin: true });
+    return this.secrets.list();
+  }
+
+  @Put('admin/secrets/:key')
+  async updateSecret(@Req() req: Request, @Param('key') key: string, @Body() input: unknown) {
+    const actor = await this.auth.require(req, { admin: true, write: true });
+    const body = parse(UPDATE_SECRET, input);
+    return this.secrets.set(actor.id, key, body.value, body.revision);
   }
 
   @Post('admin/accounts')

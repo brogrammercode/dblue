@@ -7,15 +7,17 @@ import { z } from 'zod';
 import {
   type AuthErrorCode,
   LOCAL_SESSION_COOKIE, LOCAL_SESSION_CSRF_COOKIE, LOCAL_SIGN_IN_CHALLENGE_COOKIE,
-  OAUTH_CALLBACK_PATH, SESSION_COOKIE, SESSION_CSRF_COOKIE, SIGN_IN_CHALLENGE_COOKIE, SIGN_IN_CHALLENGE_SECONDS,
+  OAUTH_CALLBACK_PATH, SECRET_KEYS, SESSION_COOKIE, SESSION_CSRF_COOKIE, SIGN_IN_CHALLENGE_COOKIE, SIGN_IN_CHALLENGE_SECONDS,
 } from '@dblue/constants';
 import { Database, DatabaseModule } from '../../database/database';
 import { cookies, parse } from '../../http';
+import { SecretsService } from '../platform/secrets';
 import { GOOGLE_ID, ORIGIN_LIST, SettingsService } from '../platform/settings';
 
 const SETUP_START = z.strictObject({
   setupToken: z.string().min(32).max(256),
   clientId: GOOGLE_ID,
+  clientSecret: z.string().trim().min(10).max(512),
   origins: ORIGIN_LIST,
 });
 const EMPTY_BODY = z.strictObject({});
@@ -33,6 +35,7 @@ type OAuthAttemptRow = {
   client_id: string;
   setup_origins: string[] | null;
   setup_token_digest: string | null;
+  setup_client_secret: string | null;
 };
 
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -45,7 +48,11 @@ export const publicAccount = (account: Account) => ({ id: account.id, email: acc
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly db: Database, private readonly settings: SettingsService) {}
+  constructor(
+    private readonly db: Database,
+    private readonly settings: SettingsService,
+    private readonly secrets: SecretsService,
+  ) {}
 
   private secure(request: Request) {
     return process.env.NODE_ENV === 'production' || request.secure;
@@ -61,10 +68,14 @@ export class AuthService {
     return { secure: this.secure(request), sameSite: 'lax' as const, path: '/' };
   }
 
-  private oauthSecret() {
-    const secret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-    if (!secret) throw new ServiceUnavailableException('Google sign-in is not configured on this server.');
+  private async oauthSecret() {
+    const secret = (await this.secrets.read(SECRET_KEYS.GOOGLE_CLIENT_SECRET, true))?.trim();
+    if (!secret) throw new ServiceUnavailableException('Google client secret is not configured in the database.');
     return secret;
+  }
+
+  private async setupToken() {
+    return (await this.secrets.read(SECRET_KEYS.INITIAL_ADMIN_SETUP_TOKEN, true))?.trim() ?? null;
   }
 
   async checkRate(request: Request, action: string) {
@@ -94,6 +105,7 @@ export class AuthService {
       clientId: string;
       setupOrigins: string[] | null;
       setupTokenDigest: string | null;
+      setupClientSecret: string | null;
     },
   ) {
     const state = token();
@@ -106,13 +118,13 @@ export class AuthService {
     await this.db.query(
       `INSERT INTO platform.oauth_attempts(
          state_digest, browser_digest, nonce_digest, code_verifier,
-         mode, app_origin, redirect_uri, client_id, setup_origins, setup_token_digest, expires_at
-       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now()+$11::int*interval '1 second')`,
+         mode, app_origin, redirect_uri, client_id, setup_origins, setup_token_digest, setup_client_secret, expires_at
+       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now()+$12::int*interval '1 second')`,
       [
         digest(state), digest(browserBinding), digest(nonce), codeVerifier,
         params.mode, params.appOrigin, redirectUri, params.clientId,
         params.setupOrigins ? JSON.stringify(params.setupOrigins) : null,
-        params.setupTokenDigest, SIGN_IN_CHALLENGE_SECONDS,
+        params.setupTokenDigest, params.setupClientSecret, SIGN_IN_CHALLENGE_SECONDS,
       ],
     );
 
@@ -139,7 +151,7 @@ export class AuthService {
     const config = await this.settings.read(true);
     const origin = await this.requireOrigin(request, config.APPROVED_ORIGINS);
     await this.checkRate(request, 'sign-in');
-    this.oauthSecret();
+    await this.oauthSecret();
     if (!config.GOOGLE_CLIENT_ID) throw new ServiceUnavailableException('Google sign-in is not configured yet.');
     return this.beginAttempt(request, response, {
       mode: 'login',
@@ -147,14 +159,14 @@ export class AuthService {
       clientId: config.GOOGLE_CLIENT_ID,
       setupOrigins: null,
       setupTokenDigest: null,
+      setupClientSecret: null,
     });
   }
 
   async startSetup(request: Request, response: Response, input: z.infer<typeof SETUP_START>) {
     const origin = await this.requireOrigin(request, input.origins);
     await this.checkRate(request, 'setup');
-    this.oauthSecret();
-    const configured = process.env.INITIAL_ADMIN_SETUP_TOKEN;
+    const configured = await this.setupToken();
     if (!configured || !equal(configured, input.setupToken)) throw new ForbiddenException('Setup authorization was rejected.');
     const state = await this.db.query<{ completed: boolean }>('SELECT completed FROM platform.setup WHERE singleton');
     if (state.rows[0].completed) throw new ConflictException('Setup has already been completed.');
@@ -164,11 +176,13 @@ export class AuthService {
       clientId: input.clientId,
       setupOrigins: input.origins,
       setupTokenDigest: digest(input.setupToken),
+      setupClientSecret: input.clientSecret,
     });
   }
 
   private async verifyCode(attempt: OAuthAttemptRow, code: string) {
-    const secret = this.oauthSecret();
+    const secret = attempt.mode === 'setup' ? attempt.setup_client_secret : await this.oauthSecret();
+    if (!secret) throw new UnauthorizedException('Google could not verify this sign-in.');
     const oauth = new OAuth2Client({
       clientId: attempt.client_id,
       clientSecret: secret,
@@ -204,7 +218,7 @@ export class AuthService {
       `DELETE FROM platform.oauth_attempts
        WHERE state_digest=$1 AND expires_at > now()
        RETURNING state_digest, browser_digest, nonce_digest, code_verifier,
-         mode, app_origin, redirect_uri, client_id, setup_origins, setup_token_digest`,
+         mode, app_origin, redirect_uri, client_id, setup_origins, setup_token_digest, setup_client_secret`,
       [digest(state)],
     );
     const attempt = rows[0];
@@ -223,8 +237,8 @@ export class AuthService {
 
       const identity = await this.verifyCode(attempt, code);
       if (attempt.mode === 'setup') {
-        const configured = process.env.INITIAL_ADMIN_SETUP_TOKEN;
-        if (!configured || !attempt.setup_token_digest || !digestEqual(configured, attempt.setup_token_digest)) {
+        const configured = await this.setupToken();
+        if (!configured || !attempt.setup_token_digest || !attempt.setup_client_secret || !digestEqual(configured, attempt.setup_token_digest)) {
           return fail('setup_denied');
         }
         const account = await this.db.transaction(async client => {
@@ -236,11 +250,19 @@ export class AuthService {
           );
           await client.query("UPDATE platform.settings SET value=$1 WHERE key='GOOGLE_CLIENT_ID'", [JSON.stringify(attempt.client_id)]);
           await client.query("UPDATE platform.settings SET value=$1 WHERE key='APPROVED_ORIGINS'", [JSON.stringify(allowedOrigins)]);
+          await client.query(
+            `INSERT INTO platform.secrets(key, value, revision, updated_at)
+             VALUES($1, $2, 1, now())
+             ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, revision=platform.secrets.revision+1, updated_at=now()`,
+            [SECRET_KEYS.GOOGLE_CLIENT_SECRET, attempt.setup_client_secret],
+          );
+          await client.query('DELETE FROM platform.secrets WHERE key=$1', [SECRET_KEYS.INITIAL_ADMIN_SETUP_TOKEN]);
           await client.query('UPDATE platform.setup SET completed=true WHERE singleton');
           await client.query("INSERT INTO platform.audit(actor_id,action,target,details) VALUES($1,'setup.complete','platform','{}')", [created.rows[0].id]);
           return created.rows[0];
         });
         this.settings.invalidate();
+        this.secrets.invalidate();
         await this.issue(request, response, account);
         return '/manage/settings';
       }
@@ -360,5 +382,5 @@ export class AuthController {
   }
 }
 
-@Module({ imports: [DatabaseModule], controllers: [AuthController], providers: [AuthService, SettingsService], exports: [AuthService, SettingsService] })
+@Module({ imports: [DatabaseModule], controllers: [AuthController], providers: [AuthService, SettingsService, SecretsService], exports: [AuthService, SettingsService, SecretsService] })
 export class AuthModule {}

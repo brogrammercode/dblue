@@ -1,4 +1,5 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Alert as ShadcnAlert } from './components/alert';
 import { Button as ShadcnButton } from './components/button';
 import { Card, CardContent, CardHeader } from './components/card';
@@ -39,12 +40,41 @@ export function Button({ pending = false, variant = 'primary', asChild, disabled
   </ShadcnButton>;
 }
 
-export function InputField({ label, id, ...props }: ComponentProps<typeof Input> & { label: ReactNode }) {
+export function InputField({ label, id, type, className, ...props }: ComponentProps<typeof Input> & { label: ReactNode }) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
-  return <div className="grid gap-1">
-    <Label htmlFor={inputId}>{label}</Label>
-    <Input {...props} id={inputId} className={cn('min-h-10 bg-surface', props.className)} />
+  const isPassword = type === 'password';
+  const [revealed, setRevealed] = useState(false);
+  const inputClasses = cn(
+    'h-10 rounded-[9px] border-input-border bg-surface px-3 text-[13.5px] text-text shadow-[0_1px_2px_rgba(0,0,0,0.02)] placeholder:text-placeholder focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-text/10 md:text-[13.5px]',
+    isPassword && 'pr-10',
+    className,
+  );
+  return <div className="grid gap-1.5">
+    <Label htmlFor={inputId} className="text-[13px]/4 font-medium text-[#18181b]">{label}</Label>
+    {isPassword ? (
+      <div className="relative">
+        <Input {...props} id={inputId} type={revealed ? 'text' : 'password'} className={inputClasses} />
+        <button
+          type="button"
+          onClick={() => setRevealed(value => !value)}
+          aria-label={revealed ? 'Hide password' : 'Show password'}
+          className="absolute inset-y-0 right-0 inline-flex w-10 cursor-pointer items-center justify-center rounded-r-[9px] text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+        >
+          {revealed ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
+        </button>
+      </div>
+    ) : (
+      <Input {...props} id={inputId} type={type} className={inputClasses} />
+    )}
+  </div>;
+}
+
+export function AuthDivider({ label = 'OR' }: { label?: string }) {
+  return <div className="flex items-center gap-3 text-[11px] font-medium tracking-[0.04em] text-placeholder uppercase" aria-hidden="true">
+    <span className="h-px flex-1 bg-auth-footer-border" />
+    <span>{label}</span>
+    <span className="h-px flex-1 bg-auth-footer-border" />
   </div>;
 }
 
@@ -59,14 +89,14 @@ export function Skeleton({ rows = 3, label = 'Loading content' }: { rows?: numbe
 }
 
 export function Panel({ title, refreshing, children }: { title?: string; refreshing?: boolean; children: ReactNode }) {
-  return <Card className="min-w-0 gap-3 overflow-visible border border-border py-5 text-[15px]/[23px] ring-0">
+  return <Card className="min-w-0 gap-3 overflow-visible border border-border bg-surface py-5 text-[14px]/[21px] shadow-[0_1px_2px_rgba(0,0,0,0.02)] ring-0">
     {title && <CardHeader className="px-5"><h2>{title} {refreshing && <small className="ml-2 text-xs font-medium text-text-muted" role="status">Refreshing&hellip;</small>}</h2></CardHeader>}
     <CardContent className="grid gap-3 px-5">{children}</CardContent>
   </Card>;
 }
 
 export function Alert({ children }: { children: ReactNode }) {
-  return <ShadcnAlert variant="destructive" className="gap-2 border-transparent bg-danger-bg p-3 text-danger-fg">{children}</ShadcnAlert>;
+  return <ShadcnAlert variant="destructive" className="gap-2 rounded-[9px] border-transparent bg-danger-bg p-3 text-[13px]/5 text-danger-fg">{children}</ShadcnAlert>;
 }
 
 function GoogleMark() {

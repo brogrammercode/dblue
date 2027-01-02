@@ -86,6 +86,9 @@
                   "clientId": {
                     "type": "string"
                   },
+                  "clientSecret": {
+                    "type": "string"
+                  },
                   "origins": {
                     "type": "array",
                     "items": {
@@ -96,6 +99,7 @@
                 "required": [
                   "setupToken",
                   "clientId",
+                  "clientSecret",
                   "origins"
                 ],
                 "additionalProperties": false
@@ -461,6 +465,130 @@
                 "type": "object",
                 "properties": {
                   "value": {},
+                  "revision": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "value",
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/secrets": {
+      "get": {
+        "operationId": "PlatformController_getSecrets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SecretMeta"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/secrets/{key}": {
+      "put": {
+        "operationId": "PlatformController_updateSecret",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "configured",
+                    "revision"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
                   "revision": {
                     "type": "integer"
                   }
@@ -1364,6 +1492,34 @@
         ],
         "additionalProperties": false
       },
+      "SecretMeta": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "category",
+          "label",
+          "configured",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
       "Audit": {
         "type": "object",
         "properties": {
@@ -1386,7 +1542,13 @@
             "type": "object",
             "properties": {
               "previous": {},
-              "value": {}
+              "value": {},
+              "configured": {
+                "type": "boolean"
+              },
+              "revision": {
+                "type": "integer"
+              }
             },
             "required": [],
             "additionalProperties": false
