@@ -24,9 +24,9 @@ type ButtonProps = Omit<ComponentProps<typeof ShadcnButton>, 'variant' | 'size'>
 export function Button({ pending = false, variant = 'primary', asChild, disabled, className, children, type = 'button', ...props }: ButtonProps) {
   const style = variant === 'primary' ? 'default' : variant === 'secondary' ? 'outline' : variant;
   const classes = cn(
-    variant === 'primary' && 'h-auto min-h-11 cursor-pointer px-4 py-2.5 text-sm/5 font-medium',
-    variant === 'secondary' && 'h-auto min-h-10 cursor-pointer px-4 py-2 text-sm/5 font-medium',
-    variant === 'ghost' && 'h-auto min-h-10 cursor-pointer px-3 py-2 text-sm/5 font-medium',
+    variant === 'primary' && 'h-auto min-h-10 cursor-pointer px-3.5 py-2 text-[13.5px]/5 font-medium',
+    variant === 'secondary' && 'h-auto min-h-10 cursor-pointer px-3.5 py-2 text-[13.5px]/5 font-medium',
+    variant === 'ghost' && 'h-auto min-h-10 cursor-pointer px-3 py-2 text-[13.5px]/5 font-medium',
     className,
   );
   if (asChild) return <ShadcnButton {...props} asChild variant={style} className={classes}>{children}</ShadcnButton>;

@@ -44,14 +44,10 @@
   --color-auth-footer: #f8f8f8;
   --color-auth-footer-border: #eeeeee;
 
-  /* Button reference tokens */
-  --color-btn-primary-top: #32353f;
-  --color-btn-primary-mid: #23262f;
-  --color-btn-primary-bottom: #11141c;
-  --color-btn-primary-border: #0e1017;
-  --color-btn-primary-hover-top: #3a3e49;
-  --color-btn-primary-hover-mid: #292d38;
-  --color-btn-primary-hover-bottom: #161a24;
+  /* Button tokens (flat, matching 40px / 9px fields) */
+  --color-btn-primary: #18181b;
+  --color-btn-primary-hover: #27272a;
+  --color-btn-primary-pressed: #09090b;
   --color-btn-outline-border: #e6e6e6;
   --color-btn-outline-hover: #f9fafb;
   --color-btn-outline-hover-border: #d9d9d9;
