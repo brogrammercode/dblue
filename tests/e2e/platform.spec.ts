@@ -22,54 +22,80 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => await database?.end());
 
-test('Google button opts into FedCM and sends the credential from each app', async ({ page }) => {
+test('shared auth uses one Admin route, exact button styles, and server OIDC redirects', async ({ page }) => {
   const clientId = 'synthetic-web-client.apps.googleusercontent.com';
   const setupToken = 'test-only-setup-token-that-is-long-enough';
-  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
-    contentType: 'application/javascript',
-    body: `window.google = { accounts: { id: {
-      initialize(options) { this.options = options; },
-      renderButton(container, options) {
-        const button = document.createElement('button');
-        button.textContent = 'Continue as test account';
-        button.dataset.fedcm = String(this.options.use_fedcm_for_button);
-        button.dataset.nonce = this.options.nonce;
-        button.dataset.width = String(options.width);
-        button.onclick = () => this.options.callback({ credential: 'synthetic-google-credential' });
-        container.append(button);
-      }
-    } } };`,
+  const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?state=synthetic-state';
+  let workspaceConfigured = false;
+  let bootstrapUnavailable = true;
+  await page.route('https://accounts.google.com/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Google OAuth Stub</title>Redirected' }));
+  await page.route('**/api/v1/bootstrap', route => route.fulfill({
+    status: bootstrapUnavailable ? 503 : 200,
+    json: bootstrapUnavailable ? { detail: 'Sign-in setup is temporarily unavailable.' }
+      : { googleClientId: workspaceConfigured ? clientId : null, setupAvailable: !workspaceConfigured },
   }));
-  await page.route('**/api/v1/bootstrap', route => {
-    const setupAvailable = new URL(route.request().url()).origin === ADMIN;
-    return route.fulfill({ json: { googleClientId: setupAvailable ? null : clientId, setupAvailable } });
-  });
-  await page.route('**/api/v1/auth/challenge', route => route.fulfill({ json: { nonce: 'test-nonce' } }));
-  await page.route(/\/api\/v1\/(auth\/google|setup\/complete)$/, route => route.fulfill({ status: 400, json: {} }));
+  await page.route('**/api/v1/auth/google/start', route => route.fulfill({ status: 200, json: { authorizationUrl: authUrl } }));
+  await page.route('**/api/v1/setup/start', route => route.fulfill({ status: 200, json: { authorizationUrl: authUrl } }));
 
-  for (const origin of [WEB, ADMIN]) {
-    const setup = origin === ADMIN;
-    await page.goto(origin + (setup ? '/manage/setup' : '/sign-in'));
+  await page.goto(WEB + '/sign-in');
+  await expect(page.getByRole('alert')).toContainText('Sign-in setup is temporarily unavailable.');
+  bootstrapUnavailable = false;
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByText('Workspace setup is required.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0);
+
+  const journeys = [
+    { origin: ADMIN, setup: true, heading: 'Set up the first administrator' },
+    { origin: WEB, setup: false, heading: 'Sign in to your workspace' },
+    { origin: ADMIN, setup: false, heading: 'Sign in to Admin' },
+  ];
+  for (const { origin, setup, heading } of journeys) {
+    workspaceConfigured = !setup;
+    await page.goto(origin + (setup ? '/manage/setup' : '/sign-in?auth_error=cancelled'));
+    await expect(page).toHaveURL(origin + (setup ? '/sign-in' : '/sign-in?auth_error=cancelled'));
+    const layout = page.locator('main[data-auth-layout]');
+    await expect(layout.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    await expect(layout.getByRole('heading', { level: 1, name: heading })).toHaveCSS('font-size', '18px');
+    await expect(layout).toHaveCSS('background-color', 'rgb(242, 246, 250)');
     if (setup) {
+      expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+      const submit = page.getByRole('button', { name: 'Continue to Google' });
+      await expect(submit).toHaveCSS('font-size', '14px');
+      await expect(submit).toHaveCSS('font-weight', '500');
+      await expect(submit).toHaveCSS('border-top-left-radius', '9px');
+      await expect(submit).toHaveCSS('height', '44px');
+      await expect(submit).toHaveCSS('color', 'rgb(255, 255, 255)');
+      await expect(submit).toHaveCSS('border-top-color', 'rgb(14, 16, 23)');
+      await expect(submit).toHaveCSS('background-image', /linear-gradient/);
+      const field = page.getByLabel('Google client ID');
+      await field.press('Tab');
+      await expect(page.getByLabel('Allowed origins, separated by commas')).toBeFocused();
       await page.getByLabel('Google client ID').fill(clientId);
       await page.getByLabel('Allowed origins, separated by commas').fill(ADMIN + ', ' + WEB);
       await page.getByLabel('One-time setup secret').fill(setupToken);
-      await page.getByRole('button', { name: 'Continue to Google' }).click();
-      await page.getByRole('button', { name: 'Change setup details' }).click();
-      await expect(page.getByLabel('Google client ID')).toHaveValue(clientId);
-      await expect(page.getByLabel('One-time setup secret')).toHaveValue('');
-      await page.getByLabel('One-time setup secret').fill(setupToken);
-      await page.getByRole('button', { name: 'Continue to Google' }).click();
+      const [request] = await Promise.all([page.waitForRequest(origin + '/api/v1/setup/start'), submit.click()]);
+      expect(request.postDataJSON()).toMatchObject({ clientId, origins: [ADMIN, WEB], setupToken });
+      await expect(page).toHaveURL(authUrl);
+    } else {
+      await expect(page.getByRole('alert')).toContainText('Google sign-in was cancelled.');
+      await expect(page.getByLabel('One-time setup secret')).toHaveCount(0);
+      const button = page.getByRole('button', { name: 'Continue with Google' });
+      await expect(button).toBeVisible();
+      await expect(button).toHaveCSS('height', '40px');
+      await expect(button).toHaveCSS('border-top-left-radius', '9px');
+      await expect(button).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(button).toHaveCSS('border-top-color', 'rgb(230, 230, 230)');
+      await expect(button).toHaveCSS('font-weight', '500');
+      await expect(button.locator('svg')).toBeVisible();
+      expect(await button.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(await button.evaluate(el => Math.round(el.parentElement?.getBoundingClientRect().width ?? 0)));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+      if (origin === WEB) {
+        expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+      }
+      const [request] = await Promise.all([page.waitForRequest(origin + '/api/v1/auth/google/start'), button.click()]);
+      expect(request.postDataJSON()).toEqual({});
+      await expect(page).toHaveURL(authUrl);
     }
-
-    const button = page.getByRole('button', { name: 'Continue as test account' });
-    await expect(button).toHaveAttribute('data-fedcm', 'true');
-    await expect(button).toHaveAttribute('data-nonce', 'test-nonce');
-    await expect(button).toHaveAttribute('data-width', '240');
-    const endpoint = origin + '/api/v1/' + (setup ? 'setup/complete' : 'auth/google');
-    const [request] = await Promise.all([page.waitForRequest(endpoint), button.click()]);
-    expect(request.postDataJSON()).toMatchObject({ credential: 'synthetic-google-credential' });
-    if (setup) expect(request.postDataJSON()).toMatchObject({ clientId, origins: [ADMIN, WEB], setupToken });
   }
 });
 
@@ -101,7 +127,9 @@ test('two users check in on the same date with separate heatmaps', async ({ brow
     await owner.page.getByRole('button', { name: 'Create tracker' }).click();
     await expect(owner.page.getByRole('heading', { name: 'Browser consistency' })).toBeVisible();
     await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
-    await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('background-color', 'rgb(8, 102, 93)');
+    await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('background-image', /linear-gradient/);
+    await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('border-top-left-radius', '9px');
+    await expect(owner.page.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('height', '44px');
     expect((await new AxeBuilder({ page: owner.page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
     await owner.page.getByLabel('Admitted account email').fill(member.email);
     await owner.page.getByRole('button', { name: 'Add member' }).click();

@@ -6,7 +6,10 @@ import { APP_OPTIONS, configureApp } from './bootstrap';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, APP_OPTIONS);
   configureApp(app);
-  await app.listen(process.env.PORT ?? 3000);
+  const port = process.env.PORT ?? 3000;
+  // Keep the local development server on the loopback interface.
+  if (process.env.NODE_ENV === 'development') await app.listen(port, '127.0.0.1');
+  else await app.listen(port);
 }
 
 void bootstrap();

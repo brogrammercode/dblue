@@ -28,9 +28,9 @@ const json = (schema) => ({ 'application/json': { schema } });
 const definitions = [
   ['get','/health',200,obj({ status: text, service: text, version: integer }),null,true],
   ['get','/bootstrap',200,ref('Bootstrap'),null,true],
-  ['get','/auth/challenge',200,obj({ nonce: text }),null,true],
-  ['post','/setup/complete',201,ref('Account'),obj({ credential: text, setupToken: text, clientId: text, origins: arr(text) }),true],
-  ['post','/auth/google',200,ref('Account'),obj({ credential: text }),true],
+  ['post','/setup/start',200,obj({ authorizationUrl: text }),obj({ setupToken: text, clientId: text, origins: arr(text) }),true],
+  ['post','/auth/google/start',200,obj({ authorizationUrl: text }),obj({}),true],
+  ['get','/auth/google/callback',303,null,null,true],
   ['get','/me',200,ref('Account')],
   ['post','/auth/logout',204],
   ['get','/me/workspace',200,ref('Workspace')],
@@ -65,9 +65,12 @@ async function run() {
         operation.parameters.push(...['fields','archived','cursor','limit'].map(name => ({ name, in: 'query', schema: name === 'limit' ? integer : text })));
       }
       if (method === 'get' && path === '/admin/audit') operation.parameters.push({ name: 'cursor', in: 'query', schema: text });
+      if (method === 'get' && path === '/auth/google/callback') {
+        operation.parameters.push(...['code','state','error'].map(name => ({ name, in: 'query', schema: text })));
+      }
       if (body) operation.requestBody = { required: true, content: json(body) };
       operation.responses = {
-        [status]: { description: status === 204 ? 'No content' : 'Successful response', ...(response ? { content: json(response) } : {}) },
+        [status]: { description: status === 204 ? 'No content' : status === 303 ? 'Redirect' : 'Successful response', ...(response ? { content: json(response) } : {}) },
         default: { description: 'Request failed', content: { 'application/problem+json': { schema: ref('Problem') } } },
       };
     }

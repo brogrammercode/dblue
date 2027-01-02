@@ -21,7 +21,27 @@ pnpm build
 
 `pnpm env:local` creates `.env.local` with fresh local credentials and a one-time admin setup token. Keep that file private. The migrator and API use separate credentials. PostgreSQL binds to loopback on port 55432. Re-running migration applies only pending revisions.
 
-Run these in separate terminals, from the root:
+### Persistent development on Windows
+
+Install the workspace's Windows sign-in task once from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-dev.ps1 -Action install
+```
+
+The task starts Docker Desktop if needed, starts the local PostgreSQL container, applies pending development migrations, and runs Web, Admin, and the API in watch mode. Browser changes reload through Vite. Nest rebuilds and restarts after API source changes. The task runs without an open terminal and starts at Windows sign-in. It only accepts the local development database. Logs are in `.dblue-dev`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-dev.ps1 -Action status
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-dev.ps1 -Action stop
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-dev.ps1 -Action start
+```
+
+Run `stop` before Playwright so it can start its own servers and use the isolated test database. Run `start` after testing to resume ordinary development. The local PostgreSQL container and its data remain available when the app servers stop.
+
+### Manual development
+
+Run these in separate terminals from the repository root:
 
 ```powershell
 pnpm dev:api
@@ -34,7 +54,7 @@ The API runs at `http://localhost:3000/api/v1/health`. The workspace runs at `ht
 ### First Google administrator
 
 1. Authorize `http://localhost`, `http://localhost:5173`, and `http://localhost:5174` as JavaScript origins in the Google web OAuth client. Use the browser hostnames exactly as shown. [Google Identity Services setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
-2. Open `http://localhost:5174/manage/setup`. Enter the Google client ID, both approved origins, and the token in the private local env file. Continue to Google and sign in as the initial administrator.
+2. Open `http://localhost:5174/sign-in`. On a fresh database, this screen shows first-time setup. Enter the Google client ID, both approved origins, and the token in the private local env file. Continue to Google and sign in as the initial administrator. Existing `/manage/setup` links still open the Admin sign-in flow.
 3. Confirm the Settings page opens. Retire the setup token from the API environment once setup completes. The database records setup completion independently.
 4. For each regular tester, use Admin → Access to admit their Google account. An admitted user signs in through the workspace before using trackers. The admission flow binds verified Google identity on first sign-in. A Google-hosted address or managed Workspace identity is required for email-based admission.
 5. Create a tracker and add an admitted tester by exact account email. Each member sees their own progress. Archiving a tracker or removing a member retains historical records.

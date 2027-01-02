@@ -25,6 +25,19 @@
   --color-danger-bg: #fce8e7;
   --color-danger-fg: #9a2925;
   --color-skeleton: #e2ebf5;
+  --color-auth-canvas: #f2f6fa;
+  --color-auth-glow: #e4f2ee;
+  --color-auth-grid: #496a8820;
+  --color-btn-primary-top: #32353f;
+  --color-btn-primary-mid: #23262f;
+  --color-btn-primary-bottom: #11141c;
+  --color-btn-primary-border: #0e1017;
+  --color-btn-primary-hover-top: #3a3e49;
+  --color-btn-primary-hover-mid: #292d38;
+  --color-btn-primary-hover-bottom: #161a24;
+  --color-btn-outline-border: #e6e6e6;
+  --color-btn-outline-hover: #f9fafb;
+  --color-btn-outline-hover-border: #d9d9d9;
 }
 
 @source "./index.tsx";
@@ -34,6 +47,7 @@
   --background: var(--color-canvas);
   --foreground: var(--color-text);
   --secondary: var(--color-rail);
+  --primary-foreground: #fff;
 }
 
 @theme inline {
@@ -41,7 +55,7 @@
   --color-foreground: var(--foreground);
   --color-card: var(--color-surface);
   --color-card-foreground: var(--foreground);
-  --color-primary-foreground: #fff;
+  --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--foreground);
   --color-muted-foreground: var(--color-text-muted);

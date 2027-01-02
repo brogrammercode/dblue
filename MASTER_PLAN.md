@@ -59,3 +59,35 @@ Keep schedules, reminders, numeric habit targets, public profiles, third-party t
 | Verification · `DBL-T-010` | `DBL-T-009` | Run lint, typecheck, builds, unit and browser regression checks. Verify desktop and compact layouts, axe checks, keyboard access and pending/fresh/stale UI. Record actual evidence, then request G5 sign-off. |
 
 **Approved execution (G3).** Autonomous through the three phases, verifying before advancing at G4. Keep edits locally reviewable and exclude production deployment. If a component swap regresses a flow, stop that phase and correct the migration before continuing. Revert only the related UI changes if needed.
+
+## Authentication UI refresh
+
+**Revision `AUTH-UI-01`.** The repository owner approved the requirements, architecture, and autonomous implementation at G1–G3 on 2027-01-02. Rebuild the Web and Admin auth screen from the new [living design system](brainstorming/08-design-system.md). Unify Admin setup and sign-in at `/sign-in`, with `/manage/setup` redirecting there for existing links. Web shares the layout and keeps the setup-required state when Admin onboarding is pending.
+
+**Approved requirements (`DBL-REQ-012`).** Use a distinct Dblue layout based on the dark, focused authentication reference. Show Admin setup fields or normal Google sign-in according to the bootstrap response. Keep the Google provider control, authenticated redirects, current retry and validation behavior, and protected access. Email/password and additional providers are outside this revision.
+
+**Approved architecture.** Build a shared, auth-scoped layout in `packages/ui` using the existing shadcn/ui components and Dblue typography. Keep route decisions and API calls in their current apps. Admin `/sign-in` selects setup or sign-in from the existing server response. Legacy links redirect within Admin. The Web route keeps setup administration in Admin. API, database, OAuth configuration, and authenticated screens are outside scope.
+
+| Task | Dependency | Acceptance |
+| --- | --- | --- |
+| `DBL-T-012` · Shared auth layout | G1–G3 approval | Both apps build with one dark auth layout. Keyboard focus, contrast, and mobile layout are verified. |
+| `DBL-T-013` · Unified auth routing and states | `DBL-T-012` | Admin setup and sign-in share `/sign-in`; legacy links resolve. Web sign-in, setup-required, error, loading, and retry states work. Existing access controls and auth endpoints pass regression checks. |
+| `DBL-T-014` · Browser verification | `DBL-T-013` | Run build, lint, typecheck, desktop and mobile sign-in and setup tests, and accessibility checks. Record simulated and live checks separately and present G5 evidence. |
+
+Execute autonomously, with G4 checks at each phase. Recover by reverting the shared auth layout and client routing changes together. Deployment and database migrations are outside scope.
+
+The owner supplied a second authentication reference and requested a centered light design. The [living design system](brainstorming/08-design-system.md#authentication-reference) supersedes the dark layout for this visual refinement. The approved routes and identity flows still apply.
+
+## Custom Google sign-in button
+
+**Revision `CUSTOM-GOOGLE-01` (`DBL-REQ-013`).** G2 and G3 approved by the repository owner on 2027-01-02, alongside global adoption of the centered light-card button styling across all shared buttons in Web and Admin and retention of the official multicolor Google `G` mark. Use a Dblue-owned shadcn button on Web and Admin. The button starts Google's [OpenID Connect server flow](https://developers.google.com/identity/openid-connect/openid-connect). Use [Google's approved assets and branding](https://developers.google.com/identity/branding-guidelines) for the Dblue implementation.
+
+**Approved architecture.** The new button redirects to Google for account selection via `POST /api/v1/auth/google/start` (and `POST /api/v1/setup/start` for first-admin setup). NestJS stores a short-lived, single-use PKCE S256 attempt in `platform.oauth_attempts` bound to a browser-only `HttpOnly` cookie and allowlisted origin, verifies `setupToken` before redirecting during setup (storing only its SHA-256 digest), and handles `GET /api/v1/auth/google/callback` using the existing `google-auth-library` with `GOOGLE_CLIENT_SECRET` kept in the API runtime. Verify state, browser binding, PKCE verifier, and the ID token's issuer, audience, expiry and nonce. Keep current account admission, Admin permissions, session cookies and first-admin race protection. Redirect back to relative app paths using fixed error codes only.
+
+| Phase | Verification |
+| --- | --- |
+| Local callback and attempt handling | Tests cover rejected or replayed state, bad credentials, wrong hosts, expired attempts, and first-admin race protection. |
+| Web and Admin integration | Desktop and mobile browser tests cover the custom button, cancellation, error recovery, setup and sign-in with a simulated provider. |
+| Release readiness | Apply migration `20270102100000_oauth_attempts.sql`, register both callback URLs, and supply `GOOGLE_CLIENT_SECRET` privately. Production release and credential updates require separate authorization. |
+
+Production deployment and credential updates remain outside this approval.

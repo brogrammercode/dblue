@@ -9,6 +9,21 @@ export const LOCAL_SESSION_CSRF_COOKIE = 'dblue-local-csrf';
 export const SIGN_IN_CHALLENGE_COOKIE = '__Host-dblue-sign-in';
 export const LOCAL_SIGN_IN_CHALLENGE_COOKIE = 'dblue-local-sign-in';
 export const SIGN_IN_CHALLENGE_SECONDS = 300;
+export const OAUTH_CALLBACK_PATH = '/api/v1/auth/google/callback';
+export const AUTH_ERROR_MESSAGES = {
+  cancelled: 'Google sign-in was cancelled. Try again when you are ready.',
+  expired: 'Start Google sign-in again.',
+  session_expired: 'Start Google sign-in again.',
+  invalid_state: 'Start Google sign-in again.',
+  missing_code: 'Start Google sign-in again.',
+  not_admitted: 'This account has not been admitted.',
+  setup_complete: 'Setup has already been completed.',
+  setup_denied: 'Setup authorization was rejected.',
+  origin_denied: 'This browser origin is not approved.',
+  verification_failed: 'Google could not verify this sign-in.',
+  unavailable: 'Google sign-in could not be completed right now.',
+} as const;
+export type AuthErrorCode = keyof typeof AUTH_ERROR_MESSAGES;
 export const PUBLIC_BOOTSTRAP_RETENTION_MS = 300000;
 export const QUERY_KEYS = {
   BOOTSTRAP: 'bootstrap',
