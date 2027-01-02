@@ -69,8 +69,13 @@ export function Alert({ children }: { children: ReactNode }) {
 }
 
 type GoogleApi = {
-  initialize: (options: { client_id: string; nonce: string; callback: (result: { credential: string }) => void }) => void;
-  renderButton: (element: HTMLElement, options: { theme: string; size: string }) => void;
+  initialize: (options: {
+    client_id: string;
+    nonce: string;
+    use_fedcm_for_button: boolean;
+    callback: (result: { credential: string }) => void;
+  }) => void;
+  renderButton: (element: HTMLElement, options: { theme: string; size: string; width: number }) => void;
 };
 
 let googleScript: Promise<GoogleApi> | undefined;
@@ -102,8 +107,13 @@ export function GoogleButton({ clientId, nonce, onCredential }: { clientId: stri
     void loadGoogle().then(google => {
       if (!active || !mount.current) return;
       mount.current.replaceChildren();
-      google.initialize({ client_id: clientId, nonce, callback: ({ credential }) => callback.current(credential) });
-      google.renderButton(mount.current, { theme: 'outline', size: 'large' });
+      google.initialize({
+        client_id: clientId,
+        nonce,
+        use_fedcm_for_button: true,
+        callback: ({ credential }) => callback.current(credential),
+      });
+      google.renderButton(mount.current, { theme: 'outline', size: 'large', width: 240 });
     }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
   }, [clientId, nonce, attempt]);

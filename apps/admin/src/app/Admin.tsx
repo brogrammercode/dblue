@@ -106,6 +106,7 @@ function Identity({ setup, clientId, onDone }: { setup: boolean; clientId: strin
     </form>}
     {effectiveId && challenge.isPending && <Skeleton rows={1} />}
     {effectiveId && challenge.data && !login.isPending && <GoogleButton clientId={effectiveId} nonce={challenge.data.nonce} onCredential={value => login.mutate(value)} />}
+    {setup && proposal && !login.isPending && <Button variant="ghost" className="justify-self-start" onClick={() => setProposal(undefined)}>Change setup details</Button>}
     {login.isPending && <Button pending>Verifying sign-in</Button>}
     {challenge.error && <Alert>{challenge.error.message} <Button variant="secondary" onClick={() => void challenge.refetch()}>Retry</Button></Alert>}
     {formError && <Alert>{formError}</Alert>}
