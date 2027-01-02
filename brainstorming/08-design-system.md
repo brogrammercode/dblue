@@ -8,7 +8,7 @@ This is the canonical, living design system for **Dblue Web**, **Dblue Admin**, 
 
 ## 1. Design Principles
 
-1. **Neutral monochrome light mode:** Surfaces use crisp neutral cool-gray chrome (`#F5F6F8`), pure white working panels (`#FFFFFF`), subtle hairlines (`#EAECEE`), and solid near-black primary actions (`#18181B`). Color is reserved strictly for semantic status/feedback (toast emerald `#05C46B`, destructive red `#D92D20` / `#F6E3E3` / `#E8A0A0`, danger `#9A2925` / `#FCE8E7`) and provider marks (official Google `G`).
+1. **Neutral monochrome light mode:** Surfaces use crisp neutral cool-gray chrome (`#F5F6F8`), pure white working panels (`#FFFFFF`), subtle hairlines (`#EAECEE`), and solid near-black primary actions (`#18181B`). Color is reserved strictly for semantic status/feedback (toast emerald `#05C46B`, destructive red `#D92D20` / `#F6E3E3` / `#E8A0A0`, danger `#9A2925` / `#FCE8E7`), the **GitHub green contribution heatmap intensity scale** (`#EBEDF0` → `#9BE9A8` → `#40C463` → `#30A14E` → `#216E39`), and provider marks (official Google `G`).
 2. **Spatial separation of concerns:** Navigation, entity selection, primary reading/visualization, and contextual create/edit/inspect workflows each have a fixed architectural zone. Never pile inline edit forms onto primary canvases.
 3. **Calm density & left alignment:** Main content aligns left directly beneath the top bar toggle (`w-full px-4 py-5 md:px-6 md:py-6`), never centered with wide drifting gutters (`mx-auto`).
 4. **Pure-white inputs & exact control parity:** Every input (`text`, `number`, `date`, `password`, including `readOnly`) and every primary/secondary/ghost button shares the exact `40px` (`h-10` / `min-h-10`) height, `9px` corner radius, and `13.5px` medium typography.
@@ -67,8 +67,8 @@ All authenticated Web and Admin screens — and every future tool or module — 
 ### Context Tab Strip (`ContextTabs` / `ContextTab`)
 - Rendered in `WorkspaceShell`'s `subHeader` slot (`h-10`, `border-b border-[#EAECEE]`, `bg-white`, `px-3 md:px-6`).
 - **Rule:** Tabs NEVER represent "opened tool windows." Tabs represent **multi-entity scopes or sub-views inside the currently open entity**.
-  - **Default tab:** Always **`All`** (overview / aggregated view).
-  - **Entity/member tabs:** Individual scopes such as **`You`** and each member/collaborator, or status/category slices (e.g., `All`, `Open`, `Closed`).
+  - **Default tab:** Always **`All`** (overview grid showing every member's compact card + GitHub heatmap side-by-side in a responsive 2-column grid, respecting per-day visibility locks).
+  - **Entity/member tabs:** Individual scopes such as **`You`** (focused single-member heatmap + stats) and each member/collaborator, or status/category slices (e.g., `All`, `Open`, `Closed`).
   - **Future multi-entity tools:** Use `ContextTabs` for per-user views, per-environment views, per-project scopes, or channel views. Keep tab labels short with optional inline `count` badge.
 - Active tab uses `border-b-2 border-[#18181B] text-[#111113]`; inactive tabs use `border-transparent text-[#5E6470] hover:text-[#111113]`.
 
@@ -109,12 +109,19 @@ Used on **`All tools`** (`/`):
 - `grid-cols-1 sm:grid-cols-3 gap-3` (or `grid-cols-2 lg:grid-cols-4` for dense metrics).
 - Each tile: `CompactCard` (`rounded-[12px] border border-[#EAECEE] bg-white p-4`) with `12px` muted label and `22px/28px` semibold `tabular-nums` metric.
 
-### Heatmaps & Calendars
-- Composed from shared `Button` (`variant="day"`) inside a semantic `role="group"` responsive calendar grid (`grid w-full grid-flow-col grid-rows-7 gap-[3px]`, `gridTemplateColumns: repeat(columns, minmax(8px, 14px))`, cells `size-auto aspect-square w-full max-w-[14px] rounded-[2px]`). Fits all 53 weeks cleanly at `1440px` even with Zone 4 docked; scrolls horizontally inside `overflow-x-auto` on narrow screens.
-- Incomplete cell: `border-[#EAECEE] bg-[#F8F8F8]`. Complete cell: `border-[#18181B] bg-[#18181B]`.
-- Full keyboard navigation: `ArrowLeft`/`ArrowRight` (±7 days), `ArrowUp`/`ArrowDown` (±1 day), `Home`/`End` (bounds).
-- Selecting or arrow-keying any day updates and opens the **Zone 4 `Day details` `SidePanel`** with formatted date, status badge, timezone, streak snapshot, `type="date"` jump picker, and **`Check in` / `Undo check-in`** primary action in the sticky footer.
-- Include a clean legend footer (`Incomplete` / `Complete`) plus an explicit `Inspect <date>` button for discoverability.
+### Heatmaps & Calendars (Compact GitHub Contribution Style)
+- Displays **exact 1st of the month to last of the month** in a **compact GitHub-style contribution grid**: **7 weekday rows (`Mon`–`Sun`, labeled `Mon` / `Wed` / `Fri` on the left)** × **week columns**, crisp **`18px × 18px` rounded squares (`rounded-[3px]`, `gap-[6px]` for WCAG 2.2 AA `24px` target spacing, `1px solid rgba(27,31,36,0.08)` border)** with month navigation (`← Prev`, `Month YYYY`, `Next →`, `Today`) and an inline right-side summary breakdown (`Active days`, `Tasks done`, `Perfect days`, `Longest streak`).
+- Exact official GitHub green intensity colors based on `completed_tasks / total_tasks` percentage for that day:
+  - Level 0 (`0%` / none): `#EBEDF0` (`--color-heatmap-0`)
+  - Level 1 (`1–25%`): `#9BE9A8` (`--color-heatmap-1`)
+  - Level 2 (`26–50%`): `#40C463` (`--color-heatmap-2`)
+  - Level 3 (`51–75%`): `#30A14E` (`--color-heatmap-3`)
+  - Level 4 (`76–100%`): `#216E39` (`--color-heatmap-4`)
+- Tiny visibility indicators: `4px` corner dot for `Shared with members`, subtle `Lock` icon on neutral `#F4F5F7` for another member's `Private` day; rich tooltip & `aria-label` show day number, date, ratio, percentage, and visibility.
+- Keyboard navigation: `ArrowLeft`/`ArrowRight` (±7 days), `ArrowUp`/`ArrowDown` (±1 day), `Home`/`End` (month bounds).
+- **Click any day** → opens the consistent **`Dialog` Day Modal** (`max-w-[520px]`, `rounded-[20px]`) with exact green progress bar, **per-day visibility toggle** (`Private` / `Shared`), bulk `Complete all` / `Reset day`, day checklist (repeatable tasks on top with `Repeated` badge, completed items greyed out with line-through, per-day `Skip day` on repeatable tasks), and inline `Add task` form (adds unchecked for that day). All mutations require `ConfirmDialog`.
+- **Zone 4 `SidePanel` (`My tasks` & `Day details`):** Full per-member task manager (repeatable tasks first with `Repeated` badge, `Turn off repeat` / `Make repeatable` toggle keeping prior days and checked entries intact, assigned/completed dates, delete via `ConfirmDialog`), and day task status breakdown synced with the active day.
+- Include a clean legend footer (`Less [0][1][2][3][4] More` + `Shared` / `Private` key + `Inspect details` button).
 
 ### Buttons (`Button` & `GoogleButton`)
 
@@ -295,6 +302,7 @@ Defined in [theme.css](../packages/ui/src/theme.css).
 | Menu border / divider / hover | `--color-menu-border`, `--color-menu-divider`, `--color-menu-hover` | `#E5E7EB`, `#ECEEF1`, `#F3F4F6` |
 | Menu icon / label / shortcut | `--color-menu-icon`, `--color-menu-label`, `--color-menu-shortcut` | `#3F444E`, `#262930`, `#6B7280` |
 | Menu hold-delete base / fill / fg | `--color-menu-danger-bg`, `--color-menu-danger-progress`, `--color-menu-danger-fg` | `#F6E3E3`, `#E8A0A0`, `#D92D20` |
+| Heatmap GitHub green scale (0–4) | `--color-heatmap-0` … `--color-heatmap-4` | `#EBEDF0`, `#9BE9A8`, `#40C463`, `#30A14E`, `#216E39` |
 | Skeleton | `--color-skeleton` | `#E9EBEE` |
 
 ### Typography Scale

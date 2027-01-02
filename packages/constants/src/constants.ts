@@ -2,6 +2,7 @@ export const API_PREFIX = '/api/v1';
 export const TRACKER_ID = 'consistency-tracker';
 export const MAX_TRANSPORT_BYTES = 131072;
 export const MAX_TRACKER_NAME_LENGTH = 100;
+export const MAX_TASK_TITLE_LENGTH = 120;
 export const SESSION_COOKIE = '__Host-dblue-session';
 export const SESSION_CSRF_COOKIE = '__Host-dblue-csrf';
 export const LOCAL_SESSION_COOKIE = 'dblue-local-session';
@@ -32,6 +33,8 @@ export const QUERY_KEYS = {
   TRACKERS: 'trackers',
   TRACKER: 'tracker',
   HEATMAP: 'heatmap',
+  TASKS: 'tasks',
+  DAY_DETAIL: 'day-detail',
   MEMBERS: 'members',
   SETTINGS: 'settings',
   SECRETS: 'secrets',

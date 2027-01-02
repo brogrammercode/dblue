@@ -19,7 +19,65 @@ const schemas = {
   Workspace: obj({ enabledTools: arr(text), batchSize: integer, concurrency: integer, workspaceStaleMs: integer, trackerStaleMs: integer, retentionMs: integer }),
   TrackerItem: obj({ ...trackerFields, status: { type: 'string', enum: ['active', 'archived'] } }, []),
   Tracker: obj({ ...trackerFields, timeZone: text, archived: boolean }),
-  Heatmap: obj({ today: text, start: text, timeZone: text, days: arr(text), completed: integer, current: integer, longest: integer }),
+  HeatmapCell: obj({
+    date: text,
+    total: integer,
+    completed: integer,
+    percent: integer,
+    level: { type: 'integer', enum: [0, 1, 2, 3, 4] },
+    visibility: { type: 'string', enum: ['private', 'members'] },
+    locked: boolean,
+  }),
+  Heatmap: obj({
+    today: text,
+    month: text,
+    start: text,
+    end: text,
+    timeZone: text,
+    memberId: text,
+    days: arr(text),
+    cells: arr(ref('HeatmapCell')),
+    completed: integer,
+    current: integer,
+    longest: integer,
+    perfectDays: integer,
+    totalTasks: integer,
+    completedTasks: integer,
+    rate: integer,
+  }),
+  TaskItem: obj({
+    id: text,
+    title: text,
+    repeatable: boolean,
+    wasRepeatable: boolean,
+    assignedDate: text,
+    repeatStartedOn: nullable(text),
+    repeatEndedOn: nullable(text),
+    completedDate: nullable(text),
+    doneToday: boolean,
+  }),
+  DayTask: obj({
+    id: text,
+    title: text,
+    repeatable: boolean,
+    wasRepeatable: boolean,
+    assignedDate: text,
+    repeatStartedOn: nullable(text),
+    repeatEndedOn: nullable(text),
+    completedDate: nullable(text),
+    status: { type: 'string', enum: ['done', 'open'] },
+    done: boolean,
+  }),
+  DayDetail: obj({
+    date: text,
+    visibility: { type: 'string', enum: ['private', 'members'] },
+    locked: boolean,
+    total: integer,
+    completed: integer,
+    percent: integer,
+    level: { type: 'integer', enum: [0, 1, 2, 3, 4] },
+    tasks: arr(ref('DayTask')),
+  }),
   Member: obj({ id: text, name: text, email: text }),
   Setting: obj({ key: text, category: text, label: text, value: {}, revision: integer }),
   SecretMeta: obj({ key: text, category: text, label: text, configured: boolean, revision: integer }),
@@ -48,6 +106,14 @@ const definitions = [
   ['get','/trackers/{id}',200,ref('Tracker')],
   ['patch','/trackers/{id}',200,ref('Tracker'),obj({ name: text, archived: boolean },[])],
   ['get','/trackers/{id}/heatmap',200,ref('Heatmap')],
+  ['get','/trackers/{id}/tasks',200,arr(ref('TaskItem'))],
+  ['post','/trackers/{id}/tasks',201,ref('TaskItem'),obj({ title: text, repeatable: boolean, assignedDate: text }, ['title'])],
+  ['patch','/trackers/{id}/tasks/{taskId}',200,ref('TaskItem'),obj({ title: text, repeatable: boolean, effectiveDate: text }, [])],
+  ['delete','/trackers/{id}/tasks/{taskId}',204],
+  ['get','/trackers/{id}/days/{date}',200,ref('DayDetail')],
+  ['put','/trackers/{id}/days/{date}/tasks/{taskId}',200,obj({ date: text, taskId: text, status: { type: 'string', enum: ['done', 'open', 'skipped'] } }),obj({ status: { type: 'string', enum: ['done', 'open', 'skipped'] } })],
+  ['put','/trackers/{id}/days/{date}/visibility',200,obj({ date: text, visibility: { type: 'string', enum: ['private', 'members'] } }),obj({ visibility: { type: 'string', enum: ['private', 'members'] } })],
+  ['put','/trackers/{id}/days/{date}/complete-all',200,obj({ date: text, complete: boolean, updated: integer }),obj({ complete: boolean })],
   ['put','/trackers/{id}/check-ins/{date}',200,obj({ date: text, complete: boolean }),obj({ complete: boolean })],
   ['get','/trackers/{id}/members',200,arr(ref('Member'))],
   ['post','/trackers/{id}/members',204,null,obj({ email: text })],
@@ -60,7 +126,7 @@ async function run() {
     const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Dblue API').setVersion('1').addCookieAuth('__Host-dblue-session').build());
     document.components.schemas = { ...document.components.schemas, ...schemas };
     const operations = Object.values(document.paths).reduce((total,path) => total + Object.keys(path).length, 0);
-    if (operations !== definitions.length) throw new Error('Update contract definitions for the changed API endpoints.');
+    if (operations !== definitions.length) throw new Error(`Update contract definitions for the changed API endpoints (${operations} vs ${definitions.length}).`);
     for (const [method,path,status,response,body,publicRoute] of definitions) {
       const operation = document.paths['/api/v1' + path]?.[method];
       if (!operation) throw new Error('Missing operation: ' + method + ' ' + path);
@@ -68,6 +134,12 @@ async function run() {
       operation.parameters = [...path.matchAll(/\{(\w+)\}/g)].map(([,name]) => ({ name, in: 'path', required: true, schema: text }));
       if (method === 'get' && path === '/trackers') {
         operation.parameters.push(...['fields','archived','cursor','limit'].map(name => ({ name, in: 'query', schema: name === 'limit' ? integer : text })));
+      }
+      if (method === 'get' && path === '/trackers/{id}/heatmap') {
+        operation.parameters.push(...['month','memberId'].map(name => ({ name, in: 'query', schema: text })));
+      }
+      if (method === 'get' && path === '/trackers/{id}/days/{date}') {
+        operation.parameters.push({ name: 'memberId', in: 'query', schema: text });
       }
       if (method === 'get' && path === '/admin/audit') operation.parameters.push({ name: 'cursor', in: 'query', schema: text });
       if (method === 'get' && path === '/auth/google/callback') {

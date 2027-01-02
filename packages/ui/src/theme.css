@@ -70,6 +70,13 @@
   --color-menu-danger-bg: #f6e3e3;
   --color-menu-danger-progress: #e8a0a0;
   --color-menu-danger-fg: #d92d20;
+
+  /* GitHub contribution heatmap intensity scale (semantic green exception) */
+  --color-heatmap-0: #ebedf0;
+  --color-heatmap-1: #9be9a8;
+  --color-heatmap-2: #40c463;
+  --color-heatmap-3: #30a14e;
+  --color-heatmap-4: #216e39;
 }
 
 @source "./index.tsx";
