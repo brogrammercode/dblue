@@ -1,6 +1,6 @@
 # Handoff
 
-- `TRACKER-VISIBILITY-01-r1` passed G2 and G3 in autonomous mode. The API and Web changes are implemented alongside the shared desktop navigation divider. Migration `20270102160000` was applied and verified on local, test and production Neon databases. See the [execution plan](MASTER_PLAN.md#tracker-card-sharing).
+- `TRACKER-VISIBILITY-01-r1` shipped at `07391d3` on `master` through [PR #8](https://github.com/brogrammercode/dblue/pull/8). Migration `20270102160000` is recorded on local, test, and production Neon databases. The local development task was restored after Playwright. See [verification evidence](TEST_REPORT.md#dbl-tc-013--tracker-sharing-and-desktop-sidebar).
 
 - The custom Google redirect flow was already implemented on the current branch. Keep the existing database-backed credential configuration described below. The logo and heatmap follow-up replaces the shared brand mark and browser icons, and uses explicit heatmap color classes in cells, progress, and legends.
 

@@ -1,5 +1,7 @@
 # Progress
 
+- `TRACKER-VISIBILITY-01-r1` shipped via [PR #8](https://github.com/brogrammercode/dblue/pull/8). Owner cards, day and month sharing, and desktop secondary navigation resizing passed local verification and production smoke checks under `DBL-TC-013`.
+
 - G1-APPROVED-01, G2-DRAFT-01 and G3-DRAFT-01 accepted by the owner. Autonomous execution started for the approved local and staging plan.
 - Working branch at activation: `master`. Staging needs the owner's Vercel connection.
 - Local workspace, Compose PostgreSQL, and dbmate foundation verified. Verified a synthetic database restore to revision `20270101090000`.

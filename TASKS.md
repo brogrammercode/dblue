@@ -20,6 +20,6 @@
 | DBL-T-016 | Database-only provider credentials (`platform.secrets`) | Owner policy 2027-01-02 | VERIFIED locally | DBL-TC-011 records migration `20270102120000`, write-only `GET /admin/secrets` & `PUT /admin/secrets/:key`, Admin UI panel, builds, contract generation, typecheck, lint, unit (3/3), integration (7/7), and Playwright (12/12 across Chrome, Edge, compact). |
 | DBL-T-017 | Tracker visibility migration and API | TRACKER-VISIBILITY-01-r1 G3 | VERIFIED locally | Migration, member authorization, contract and privacy tests |
 | DBL-T-018 | All cards, visibility controls and sidebar resizing | DBL-T-017 | VERIFIED locally | DBL-TC-013 browser and accessibility coverage |
-| DBL-T-019 | Verify and release tracker visibility | DBL-T-018 | In progress | Neon migration verified, release checks in progress |
+| DBL-T-019 | Verify and release tracker visibility | DBL-T-018 | VERIFIED | DBL-TC-013 records the Neon migration, PR #8 and production smoke tests |
 
 The [approved implementation plan](brainstorming/17-g3-implementation-plan-draft.md) defines scope and phase gates. The tracker API and frontend were verified using the approved identity contract and synthetic sessions so their independent checks could advance while live provider access remained pending. [Test evidence](TEST_REPORT.md)
