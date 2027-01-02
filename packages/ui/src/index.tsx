@@ -11,6 +11,7 @@ import { cn } from './lib/utils';
 
 export { Badge } from './components/badge';
 export { Avatar, ProfileCard, ProfileDialog } from './components/avatar';
+export { Textarea } from './components/textarea';
 export { AuthLayout } from './components/auth-layout';
 export { BrandMark } from './components/brand-mark';
 export { Dialog } from './components/dialog';
@@ -77,10 +78,10 @@ export function Button({ pending = false, variant = 'primary', asChild, disabled
   </ShadcnButton>;
 }
 
-export function InputField({ label, id, type, className, ...props }: ComponentProps<typeof Input> & { label: ReactNode }) {
+export function InputField({ label, id, type, className, showReveal = true, ...props }: ComponentProps<typeof Input> & { label: ReactNode; showReveal?: boolean }) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
-  const isPassword = type === 'password';
+  const isPassword = type === 'password' && showReveal;
   const [revealed, setRevealed] = useState(false);
   const inputClasses = cn(
     'h-10 rounded-[9px] border-input-border bg-surface px-3 text-[13.5px] text-text shadow-[0_1px_2px_rgba(0,0,0,0.02)] placeholder:text-placeholder read-only:bg-surface read-only:text-text-secondary focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-text/10 md:text-[13.5px]',

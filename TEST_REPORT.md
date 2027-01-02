@@ -77,3 +77,19 @@ Generated OpenAPI and TypeScript files matched byte for byte after regeneration.
 - All 12 browser cases passed across Chrome, Edge, and the compact touch viewport. The two-account case verified the owner's card in the member's All view, month privacy through independent reloads, the Shared default, manual Private selection, and green heatmap colors. Desktop cases also verified pointer and keyboard resizing. The suite included automated accessibility checks.
 - Migration `20270102160000` applied to the development and isolated test databases. Production Neon verified the migration ledger, month settings table, and both legacy-safe activity columns before release.
 - GitHub push and PR checks passed. [PR #8](https://github.com/brogrammercode/dblue/pull/8) merged at `07391d3`. Vercel reported success for API, Web, and Admin. All three production health routes returned 200. The new roster route returned 401 without a session through all three hosts, and the deployed Web and Admin bundles contain the resize handle. Signed-in sharing was verified with two local accounts.
+
+## DBL-NIC-R1 · Initial API implementation
+
+- **Passed locally.** Applied `20270102223100`, `20270102223200`, and `20270102223300` to development and the isolated test database. API build and lint, workspace typecheck, OpenAPI generation, and all 12 PostgreSQL integration cases passed.
+- **NIC-TC01 and NIC-TC02.** Tested duplicate daily triggers, stale and off-schedule triggers, disabled jobs, dependency cycles, and one failing handler with an independent sibling. Tests used the internal runner and PostgreSQL. Hosted scheduler dispatch is pending.
+- **NIC-TC07.** Tested concurrent direct-conversation creation, duplicate messages and event deduplication, scoped history cursors, monotonic read state, concurrent membership edits, outsider denial, and access revocation. Tracker add and remove transitions emitted one outbox event each.
+- **Browser regression.** The 12 existing Web and Admin Playwright cases passed on Chrome, Edge, and compact Chrome. The suite covered existing functionality. The Inbox and floating chat UI are pending. Persistent local development was restored after the suite.
+- **Pending.** Recipient Inbox projection, delivery policies, and actual Gmail or FCM delivery have no runtime evidence in this increment. No Preview or production actions ran.
+
+## DBL-NIC-R1 · Local end-to-end implementation
+
+- Workspace build, lint, typecheck, generated contract, five unit tests, and fourteen PostgreSQL integration tests passed. The Gmail MIME check verified a complete HTML body with no plain-text part. Delivery fixtures executed the scheduled job with mocked providers and verified that repeat processing sends once and revoked access suppresses both channels.
+- The authenticated scheduler endpoint rejected a missing credential, accepted a synthetic daily occurrence, and deduplicated its retry. Job status and provider policy are exposed through authorized Admin settings.
+- All fifteen browser cases passed across the full run and targeted retries. The new two-account case opened a tracker access notice and exchanged chat messages on Chrome, Edge, and compact Chrome. Retries exercised a fixed compact first-load timing check, waited for the tracker write acknowledgement before asserting the result, and disabled tracing after a truncated Playwright stream.
+- Local development and isolated test databases have migrations through `20270102223700`. The HTML template and service worker were present in their build artifacts. Persistent local development was restored after the tests.
+- Real Gmail SMTP, Firebase browser push, and hosted schedule provisioning and time synchronization remain unverified. No Preview or production deployment or live provider send ran.

@@ -13,6 +13,10 @@
     {
       "source": "/sign-in",
       "destination": "/index.html"
+    },
+    {
+      "source": "/inbox",
+      "destination": "/index.html"
     }
   ],
   "headers": [

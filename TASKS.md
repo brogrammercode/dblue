@@ -21,5 +21,23 @@
 | DBL-T-017 | Tracker visibility migration and API | TRACKER-VISIBILITY-01-r1 G3 | VERIFIED locally | Migration, member authorization, contract and privacy tests |
 | DBL-T-018 | All cards, visibility controls and sidebar resizing | DBL-T-017 | VERIFIED locally | DBL-TC-013 browser and accessibility coverage |
 | DBL-T-019 | Verify and release tracker visibility | DBL-T-018 | VERIFIED | DBL-TC-013 records the Neon migration, PR #8 and production smoke tests |
+| NIC-T01 | Baseline and ownership | DBL-NIC-R1 G3 | VERIFIED | Local baseline checked and approvals recorded. |
+| NIC-T02 to T09 | Settings and scheduler foundation | NIC-T01 | IN_PROGRESS | Authenticated trigger and claims passed locally. Per-job controls, recovery and schedule changes need further checks. |
+| NIC-T10 to T14 | Notification projection, preferences and delivery state | NIC-T02 to T09 | IN_PROGRESS | Inbox projection, read state and channel opt-in work locally. Category controls, quiet hours and retry edge cases remain. |
+| NIC-T15 | Tracker access and archive events | NIC-T10 to T14 | IMPLEMENTED | Access events have integration evidence. Targeted archive and restore notification checks remain. |
+| NIC-T16 | Optional reminders and milestones | NIC-T15 | PENDING | Optional follow-up. |
+| NIC-T17 to T18 | Tracker notification privacy and verification | NIC-T15 | IN_PROGRESS | Revocation suppression passed with provider doubles. Additional privacy cases remain. |
+| NIC-T19 to T24 | Gmail and Firebase delivery | NIC-T10 to T14 | IMPLEMENTED | HTML MIME and simulated delivery passed. Live verification awaits Preview authorization and provider setup. |
+| NIC-T25 to T31 | Chat backend | NIC-T02 to T04 | IN_PROGRESS | Creation, sends, history, read cursors and access revocation passed locally. Retention and further edge cases remain. |
+| NIC-T32 to T45 | Inbox and floating chat | NIC-T25 to T31 | IMPLEMENTED | Two-account flow passed on Chrome, Edge and compact Chrome. Detailed overflow, focus, reconnect and cross-tab checks remain. |
+| NIC-T46 to T48 | Admin settings, credentials and job history | NIC-T02 to T09 | IN_PROGRESS | Local controls and job history work. Effective schedule and backlog controls remain. |
+| NIC-T49 | Hosted scheduler adapter | NIC-T46 | BLOCKED | Awaiting approved Preview and Vercel scheduler access. |
+| NIC-T50 | Admin and operator verification | NIC-T46 to T49 | IN_PROGRESS | Local Admin regressions passed. Hosted synchronization and recovery remain to verify. |
+| NIC-T51, NIC-T53, NIC-T54 | Build, integration and browser checks | NIC-T04 and NIC-T45 | VERIFIED | Five unit, fourteen integration and fifteen browser cases passed across initial and retry runs. |
+| NIC-T52 | Database migration verification | NIC-T03 | IN_PROGRESS | Migrations applied locally and in the isolated test database. Clean-install and targeted grant checks remain. |
+| NIC-T55 | Performance and runtime budgets | NIC-T50 | PENDING | Measure polling, queries, connections and runner duration. |
+| NIC-T56 | Preview schedule and live delivery | NIC-T49 | BLOCKED | Awaiting Preview and controlled-send authorization, provider setup and test recipients. |
+| NIC-T57 | G5 evidence and sign-off | NIC-T51 to T56 | IN_PROGRESS | Local evidence recorded. Preview verification and sign-off remain. |
+| NIC-T58 to T62 | Production release and follow-up | NIC-T57 | BLOCKED | Requires Preview verification and separate production authorization. |
 
 The [approved implementation plan](brainstorming/17-g3-implementation-plan-draft.md) defines scope and phase gates. The tracker API and frontend were verified using the approved identity contract and synthetic sessions so their independent checks could advance while live provider access remained pending. [Test evidence](TEST_REPORT.md)

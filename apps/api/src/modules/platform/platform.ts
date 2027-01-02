@@ -21,6 +21,8 @@ class PlatformService {
     const config = await this.settings.read();
     return {
       enabledTools: config.TRACKER_ENABLED ? [TRACKER_ID] : [],
+      chatPollMs: config.CHAT_POLL_MS ?? 5000,
+      inboxPollMs: config.INBOX_POLL_MS ?? 30000,
       batchSize: config.LIST_BATCH_SIZE, concurrency: config.REQUEST_CONCURRENCY,
       workspaceStaleMs: config.WORKSPACE_STALE_MS, trackerStaleMs: config.TRACKER_STALE_MS, retentionMs: config.QUERY_RETENTION_MS,
     };

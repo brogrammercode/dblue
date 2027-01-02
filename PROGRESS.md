@@ -1,5 +1,9 @@
 # Progress
 
+- `DBL-NIC-R1` now connects the Web Inbox and floating conversation to the authorized API and PostgreSQL. Mocked Gmail and Firebase runs exercise delivery deduplication and revoked membership suppression. Admin shows requested scheduling settings and recent job results. Hosted scheduling and live provider verification await staging.
+
+- `DBL-NIC-R1` is approved for autonomous local implementation. Scheduled-job locking, tracker access events, and the feature-gated direct chat API have local PostgreSQL evidence. Publication of Inbox items and external provider delivery are upcoming phases.
+
 - `TRACKER-VISIBILITY-01-r1` shipped via [PR #8](https://github.com/brogrammercode/dblue/pull/8). Owner cards, day and month sharing, and desktop secondary navigation resizing passed local verification and production smoke checks under `DBL-TC-013`.
 
 - G1-APPROVED-01, G2-DRAFT-01 and G3-DRAFT-01 accepted by the owner. Autonomous execution started for the approved local and staging plan.

@@ -20,8 +20,10 @@
     "@nestjs/platform-express": "^11.1.0",
     "@nestjs/swagger": "^11.2.0",
     "express": "^5.2.1",
+    "firebase-admin": "^14.7.0",
     "google-auth-library": "^10.5.0",
     "helmet": "^8.1.0",
+    "nodemailer": "^11.4.1",
     "pg": "^8.16.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
@@ -30,6 +32,7 @@
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
     "@types/express": "^5.0.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.15.0",
     "@types/supertest": "^6.0.0",
     "supertest": "^7.1.0",

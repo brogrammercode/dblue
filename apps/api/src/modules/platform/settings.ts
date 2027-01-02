@@ -4,6 +4,17 @@ import { z } from 'zod';
 import { Database } from '../../database/database';
 
 export const GOOGLE_ID = z.string().min(15).max(255).regex(/^[a-z0-9-]+\.apps\.googleusercontent\.com$/);
+const JOB_TIME_ZONE = z.string().min(1).max(90).refine(value => {
+  if (/^[+-]/.test(value)) return false;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: value }); return true; } catch { return false; }
+});
+export const CHAT_MESSAGE_LIMIT = 10_000;
+export const FIREBASE_WEB_CONFIG = z.strictObject({
+  projectId: z.string().regex(/^[a-z][a-z0-9-]{4,62}$/),
+  apiKey: z.string().min(10).max(200),
+  appId: z.string().min(10).max(200),
+  messagingSenderId: z.string().regex(/^\d{1,30}$/),
+});
 export const ORIGIN_LIST = z.array(z.string().max(200).refine((value) => {
   try {
     const url = new URL(value);
@@ -15,6 +26,27 @@ const registry = {
   [K.GOOGLE_CLIENT_ID]: { category: 'Identity', label: 'Google client ID', schema: GOOGLE_ID },
   [K.APPROVED_ORIGINS]: { category: 'Identity', label: 'Approved origins', schema: ORIGIN_LIST },
   [K.TRACKER_ENABLED]: { category: 'Workspace', label: 'Enable Consistency Tracker', schema: z.boolean() },
+  [K.SCHEDULED_JOBS_ENABLED]: { category: 'Scheduled jobs', label: 'Enable scheduled jobs', schema: z.boolean() },
+  [K.SCHEDULED_JOBS_TIME]: { category: 'Scheduled jobs', label: 'Daily time (24-hour)', schema: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) },
+  [K.SCHEDULED_JOBS_TIME_ZONE]: { category: 'Scheduled jobs', label: 'Schedule time zone (IANA)', schema: JOB_TIME_ZONE },
+  [K.SCHEDULED_JOBS_CONCURRENCY]: { category: 'Scheduled jobs', label: 'Maximum concurrent jobs', schema: z.number().int().min(1).max(3) },
+  [K.SCHEDULED_JOBS_BUDGET_MS]: { category: 'Scheduled jobs', label: 'Run budget (ms)', schema: z.number().int().min(1000).max(60000) },
+  [K.CHAT_ENABLED]: { category: 'Chat', label: 'Enable tracker chat', schema: z.boolean() },
+  [K.CHAT_MAX_MESSAGE_LENGTH]: { category: 'Chat', label: 'Maximum message length', schema: z.number().int().min(1).max(CHAT_MESSAGE_LIMIT) },
+  [K.CHAT_SENDS_PER_MINUTE]: { category: 'Chat', label: 'Messages per account per minute', schema: z.number().int().min(1).max(120) },
+  [K.CHAT_POLL_MS]: { category: 'Chat', label: 'Open chat refresh interval (ms)', schema: z.number().int().min(3000).max(60000) },
+  [K.INBOX_POLL_MS]: { category: 'Notifications', label: 'Inbox refresh interval (ms)', schema: z.number().int().min(10000).max(300000) },
+  [K.NOTIFY_EMAIL_ENABLED]: { category: 'Notifications', label: 'Enable Gmail delivery', schema: z.boolean() },
+  [K.NOTIFY_PUSH_ENABLED]: { category: 'Notifications', label: 'Enable Firebase push', schema: z.boolean() },
+  [K.NOTIFY_BATCH_SIZE]: { category: 'Notifications', label: 'Delivery batch size', schema: z.number().int().min(1).max(25) },
+  [K.NOTIFY_EVENT_TTL_HOURS]: { category: 'Notifications', label: 'Delivery expiry (hours)', schema: z.number().int().min(1).max(168) },
+  [K.NOTIFY_RETRY_LIMIT]: { category: 'Notifications', label: 'Push attempt limit', schema: z.number().int().min(1).max(5) },
+  [K.NOTIFY_WEB_ORIGIN]: { category: 'Notifications', label: 'Web origin for notification links', schema: z.union([z.literal(''), ORIGIN_LIST.element.refine(value => value.startsWith('https://'))]) },
+  [K.NOTIFY_GMAIL_ADDRESS]: { category: 'Notifications', label: 'Gmail sender address', schema: z.union([z.literal(''), z.email().refine(value => /@gmail\.com$/i.test(value))]) },
+  [K.NOTIFY_FIREBASE_CONFIG]: { category: 'Notifications', label: 'Firebase public Web configuration (JSON)', schema: z.string().max(1000).refine(value => {
+    try { return value === '' || FIREBASE_WEB_CONFIG.safeParse(JSON.parse(value)).success; } catch { return false; }
+  }) },
+  [K.NOTIFY_FIREBASE_VAPID]: { category: 'Notifications', label: 'Firebase Web Push public key', schema: z.string().regex(/^([\w-]{40,180})?$/) },
   [K.LIST_BATCH_SIZE]: { category: 'Data and lists', label: 'Default batch size', schema: z.number().int().min(1).max(100) },
   [K.MAX_LIST_BATCH_SIZE]: { category: 'Data and lists', label: 'Maximum batch size', schema: z.number().int().min(1).max(100) },
   [K.REQUEST_CONCURRENCY]: { category: 'Browser performance', label: 'Parallel requests', schema: z.number().int().min(2).max(3) },

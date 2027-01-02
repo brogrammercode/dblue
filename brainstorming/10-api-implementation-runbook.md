@@ -125,10 +125,33 @@ Treat earlier phase milestones and applicable cross-runbook milestones as prereq
 | Integration              | Build and verify                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Google Drive             | Accept file references and verify metadata and authorized access through Drive before linking to a platform record. Treat file content transfer as browser-to-Drive. Keep short-lived credentials out of logs and storage. Validate ownership, file limits, and authorized unlink operations. Return clear errors for deleted files, revoked access, and quota limits. [Drive uploads](https://developers.google.com/workspace/drive/api/guides/manage-uploads)                                 |
-| Gmail SMTP               | Implement one Nodemailer adapter with secure SMTP, explicit timeouts, and an authorized Gmail account. Package trusted `.html` templates with the function and verify the deployed bundle finds them. Escape dynamic values and send only the rendered HTML in the message body. Authorize recipient and template selection, cap sends, await the send or durably hand off work, and record outcome. [SMTP on Vercel](https://vercel.com/kb/guide/sending-emails-from-an-application-on-vercel) |
+| Gmail SMTP               | Implement one Nodemailer adapter with secure SMTP, explicit timeouts, and an authorized Gmail account. Package trusted `.html` templates with the function and verify the deployed bundle finds them. Escape dynamic values and send only the rendered HTML in the message body. Authorize recipient and template selection, cap sends, await each send inside the shared job runner, and record its outcome. [SMTP on Vercel](https://vercel.com/kb/guide/sending-emails-from-an-application-on-vercel) |
 | Firebase Cloud Messaging | Validate registration and removal of browser tokens within the signed-in account. Send from the Firebase Admin SDK with approved templates and safe preview copy. Remove invalid tokens and keep detailed provider errors out of the client response. Test opted-out and revoked devices. [FCM web setup](https://firebase.google.com/docs/cloud-messaging/web/get-started)                                                                                                                     |
 
-- [ ] Set adapter deadlines shorter than the API request budget. Record ambiguous delivery outcomes and retry only when safe. Keep broad fan-out or durable background work disabled until a real runner, retry policy, and operator recovery flow exist.
+- [ ] Set provider deadlines within the shared job runner's execution budget. Record ambiguous delivery outcomes and retry only when safe. Enable scheduled delivery only after the trigger, claim, and recovery paths are verified.
+
+### One scheduled trigger for all API jobs
+
+**Mandatory for current and future background jobs.** Each environment uses one scheduler to invoke one shared job runner. Start with a daily trigger at **12:00 AM in the time zone selected in Admin Settings**. The scheduler supplies the scheduled occurrence. The NestJS runner decides which jobs are enabled and due, then invokes their registered methods. Apply this pattern on Vercel, a VPS, or AWS by changing the scheduler adapter while keeping the runner and job methods portable.
+
+```mermaid
+flowchart LR
+  Admin["Admin Settings<br/>time, time zone, job policy"] --> Adapter["One scheduler"]
+  Adapter --> Trigger["Authenticated trigger"]
+  Trigger --> Runner["NestJS runner<br/>validate, claim, plan"]
+  Runner --> Prepare["Generate due reminders and digests"]
+  Prepare --> Deliver["Deliver queued email and push"]
+  Runner --> Cleanup["Run independent maintenance"]
+  Deliver --> Results["PostgreSQL run results and checkpoints"]
+  Cleanup --> Results
+```
+
+- [ ] Manage schedule time, IANA time zone, pause state, per-job enablement and eligibility, batch sizes, concurrency, retry policy, and runtime budgets in **Admin → Settings → Scheduled jobs**. Use revision checks and audit entries. Keep credentials in server-side secret storage. Show the requested schedule and the effective next run separately until the scheduler confirms a change. Keep the previous effective schedule visible if syncing fails.
+- [ ] Register job keys, handler functions, and valid dependencies in code. Add new work as an ordinary NestJS service method. The runner starts eligible independent jobs with bounded concurrency and starts dependent jobs after their prerequisites succeed. For example, prepare due notifications before delivering them. User requests can record events or write in-app state as part of their normal transaction. All background delivery, retries, cleanup, and reminders enter through the shared trigger.
+- [ ] Authenticate the trigger at the adapter boundary and reject untrusted or stale requests. Validate the scheduled occurrence and active configuration. Use durable PostgreSQL run records, unique job and work-item keys, and expiring claims to prevent overlapping execution and duplicate effects. Keep locks short and release them before external provider calls.
+- [ ] Cap the work a run can claim and record success, skip, failure, and remaining work per job. Keep unfinished work and safely retryable items eligible for the next shared trigger. Continue unrelated jobs when a single job fails. Show run history, last successful run, backlog, and failures in Admin.
+- [ ] For the hosted deployment, verify that the Vercel project supports one dynamically managed Vercel Schedule. Its queue target carries the trigger to the runner. PostgreSQL remains the source of job and retry state. Update the single schedule through the adapter when Admin saves a new time. Hobby Vercel Schedules uses a 15-minute jitter window. Legacy Hobby Cron is once daily and may run anytime in the scheduled hour. If dynamic scheduling is unavailable in the target project, show that the requested change is pending until the adapter can apply it. [Vercel schedule targets](https://vercel.com/docs/schedules) · [Schedules limits](https://vercel.com/docs/schedules/limits) · [Legacy Cron timing](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#cron-jobs-accuracy)
+- [ ] Test the same trigger contract locally and in preview. Cover a repeated or overlapping trigger, changed time or time zone, missed runs, dependency failures, exhausted runtime budget, and recovery on the next occurrence. Verify that switching scheduler adapters preserves the database run ledger and invokes the same handler methods.
 
 ## Phase 8 · API-PH-08 · Verify, deploy, and operate
 
@@ -482,7 +505,7 @@ Use these checklists while performing the phases above. Track execution status a
 #### API-T-045 · SMTP failure handling
 
 - [ ] Configure the authorized sender and bounded deadlines.
-- [ ] Await send completion when serving it synchronously.
+- [ ] Await send completion within the shared runner's deadline and persist the result for the next trigger.
 - [ ] Record ambiguous provider results without retrying blindly.
 - [ ] Test quota and authentication failures with controlled fixtures.
 

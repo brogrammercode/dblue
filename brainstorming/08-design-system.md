@@ -353,3 +353,8 @@ When adding a new tool or screen to Dblue Web or Admin:
 9. Use **smart 2-column grids**, pure-white `#FFFFFF` inputs, inline `v{n}` badges, and **one centralized `Save changes`** button on configuration forms.
 10. Use **hairline-divided horizontal rows** with circular initial avatars for audit logs, activity streams, and account lists.
 11. Update this document with any new token, primitive, or variant introduced.
+## Inbox and floating chat
+
+- Mount the Web Inbox above Profile and keep it accessible in the mobile navigation drawer. Use a compact bordered container with category disclosures, branch lines, and independent overflow links. Cap the preview at three types and two points per type.
+- The floating chat uses a soft gray message area with white rounded cards, a circular avatar to the left, and sender name above message text. Preserve the open workspace on desktop. Use the shared dialog when expanded and on compact screens.
+- Use the shared button and textarea for the composer. Shape the loading skeletons like message cards, retain the last authorized transcript during background refresh, and clear it when authorization is denied.

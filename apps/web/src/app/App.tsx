@@ -24,6 +24,9 @@ import {
 } from '@dblue/ui';
 import { RequestQueue } from './request-queue';
 import { useWorkspace } from './workspace-store';
+import { ContactsOverlay, InboxDock, InboxPage, useOpenThread } from '../features/inbox/Inbox';
+import { ChatOverlay } from '../features/inbox/ChatPanel';
+import { detachPushInstallation, PushRefresh } from '../features/inbox/notification-preferences';
 
 const Consistency = lazy(() => import('../features/consistency/Consistency'));
 const TOOL_PATH = '/apps/' + TRACKER_ID;
@@ -61,10 +64,15 @@ export function App() {
   const concurrency = workspace.data?.concurrency;
   const queue = useMemo(() => concurrency ? new RequestQueue(concurrency) : undefined, [concurrency]);
   const logout = useMutation({
-    mutationFn: () => api('/auth/logout', { method: 'POST' }),
+    mutationFn: async () => {
+      await detachPushInstallation().catch(() => undefined);
+      return api('/auth/logout', { method: 'POST' });
+    },
     onSuccess: async () => {
       await cache.cancelQueries();
       cache.clear();
+      useOpenThread.getState().open(null);
+      useOpenThread.getState().choose(null);
       clear();
       toast.clear();
       navigate('/sign-in');
@@ -122,7 +130,8 @@ export function App() {
   const toolAvailable = workspace.data?.enabledTools.includes(TRACKER_ID);
   const inTool = location.pathname.startsWith(TOOL_PATH);
   const user = session.data;
-  const headerTitle = (inTool && slotHeaderTitle) ? slotHeaderTitle : inTool ? 'Consistency Tracker' : 'All tools';
+  const headerTitle = (inTool && slotHeaderTitle) ? slotHeaderTitle : inTool ? 'Consistency Tracker' : location.pathname === '/inbox' ? 'Inbox' : 'All tools';
+  const activeTracker = inTool ? location.pathname.slice(TOOL_PATH.length + 1).split('/')[0] : undefined;
 
   const defaultSidebar = (
     <SidebarSection title="Tools">
@@ -182,12 +191,10 @@ export function App() {
       }
       sidebar={(inTool && slotSidebar) ? slotSidebar : defaultSidebar}
       sidebarFooter={
-        <ProfileCard
-          name={user.name}
-          email={user.email}
-          avatarUrl={user.avatarUrl}
-          onEdit={() => setProfileOpen(true)}
-        />
+        <div className="grid gap-2">
+          {queue && workspace.data && <InboxDock key={user.id} accountId={user.id} queue={queue} trackerId={activeTracker} pollMs={workspace.data.inboxPollMs} />}
+          <ProfileCard name={user.name} email={user.email} avatarUrl={user.avatarUrl} onEdit={() => setProfileOpen(true)} />
+        </div>
       }
       subHeader={inTool ? slotSubHeader : undefined}
       inspector={inTool ? slotInspector : undefined}
@@ -245,6 +252,7 @@ export function App() {
           </>
         } />
         <Route path="/sign-in" element={<Navigate to="/" replace />} />
+        <Route path="/inbox" element={queue ? <InboxPage accountId={user.id} queue={queue} /> : <Skeleton label="Loading Inbox" />} />
         <Route path={TOOL_PATH + '/*'} element={toolAvailable && queue && workspace.data ? <Suspense fallback={<Skeleton />}><Consistency account={user} policy={workspace.data} queue={queue} /></Suspense> : <Panel title="This tool is unavailable"><Button asChild variant="ghost" className="justify-self-start"><Link to="/">Return to all tools</Link></Button></Panel>} />
         <Route path="*" element={<Panel title="Page not found"><Button asChild variant="ghost" className="justify-self-start"><Link to="/">Return to all tools</Link></Button></Panel>} />
       </Routes>}
@@ -258,6 +266,8 @@ export function App() {
         onSave={payload => updateProfile.mutate(payload)}
         onError={message => toast.error(message)}
       />
+      {queue && workspace.data && <><ContactsOverlay accountId={user.id} queue={queue} /><ChatOverlay accountId={user.id} queue={queue} pollMs={workspace.data.chatPollMs} /></>}
+      <PushRefresh accountId={user.id} />
       <ToastViewport />
     </WorkspaceShell>
   );

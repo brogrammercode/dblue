@@ -4,6 +4,20 @@ import { z } from 'zod';
 import { Database } from '../../database/database';
 
 const secretRegistry = {
+  [K.NOTIFY_GMAIL_PASSWORD]: {
+    category: 'Notifications', label: 'Gmail app password', schema: z.string().trim().min(16).max(64), writeOnly: true,
+  },
+  [K.NOTIFY_FIREBASE_CREDENTIAL]: {
+    category: 'Notifications', label: 'Firebase service account JSON', writeOnly: true,
+    schema: z.string().max(12000).refine(value => {
+      try {
+        return z.object({ project_id: z.string().min(1), client_email: z.email(), private_key: z.string().min(64) }).safeParse(JSON.parse(value)).success;
+      } catch { return false; }
+    }),
+  },
+  [K.SCHEDULED_JOBS_TRIGGER_SECRET]: {
+    category: 'Scheduled jobs', label: 'Scheduler trigger credential', schema: z.string().min(32).max(256), writeOnly: true,
+  },
   [K.GOOGLE_CLIENT_SECRET]: {
     category: 'Identity',
     label: 'Google client secret',
@@ -51,6 +65,7 @@ export class SecretsService {
         label: secretRegistry[key].label,
         configured: Boolean(existing),
         revision: existing?.revision ?? 0,
+        writeOnly: true,
       };
     });
   }

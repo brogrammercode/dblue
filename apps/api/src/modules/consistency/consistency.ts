@@ -1,4 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import { MAX_TASK_TITLE_LENGTH, MAX_TRACKER_NAME_LENGTH } from '@dblue/constants
 import { Database, DatabaseModule } from '../../database/database';
 import { parse } from '../../http';
 import { AuthModule, AuthService } from '../auth/auth';
+import { enqueueNotification, NOTIFICATION_EVENT } from '../notifications/outbox';
 import { SettingsService } from '../platform/settings';
 import { DAY, MONTH, intensityLevel, monthWindow, summarize, trackerToday } from './calendar';
 
@@ -176,12 +178,27 @@ export class TrackerService {
   async detail(actor: string, id: string) { return trackerDto(await this.lookup(actor, id), actor); }
 
   async edit(actor: string, id: string, input: z.infer<typeof TRACKER_EDIT>) {
-    const { rows } = await this.db.query<TrackerRow>(
-      'UPDATE consistency.trackers SET name=COALESCE($3,name), archived=COALESCE($4,archived) WHERE id=$1 AND owner_id=$2 RETURNING id,owner_id,name,time_zone,archived,created_at',
-      [id, actor, input.name ?? null, input.archived ?? null],
-    );
-    if (!rows[0]) throw new NotFoundException('Tracker not found.');
-    return trackerDto(rows[0], actor);
+    return this.db.transaction(async client => {
+      const prior = await client.query<{ archived: boolean }>(
+        'SELECT archived FROM consistency.trackers WHERE id=$1 AND owner_id=$2 FOR UPDATE', [id, actor],
+      );
+      if (!prior.rows[0]) throw new NotFoundException('Tracker not found.');
+      const { rows } = await client.query<TrackerRow>(
+        'UPDATE consistency.trackers SET name=COALESCE($3,name), archived=COALESCE($4,archived) WHERE id=$1 AND owner_id=$2 RETURNING id,owner_id,name,time_zone,archived,created_at',
+        [id, actor, input.name ?? null, input.archived ?? null],
+      );
+      const tracker = rows[0];
+      if (tracker.archived !== prior.rows[0].archived) {
+        await client.query(
+          `INSERT INTO notifications.outbox_events(event_key,source_id,tracker_id,recipient_id)
+           SELECT $1,$2,m.tracker_id,m.account_id FROM consistency.memberships m
+           JOIN platform.accounts a ON a.id=m.account_id AND a.enabled
+           WHERE m.tracker_id=$3 AND m.account_id<>$4 AND m.active`,
+          [tracker.archived ? NOTIFICATION_EVENT.TRACKER_ARCHIVED : NOTIFICATION_EVENT.TRACKER_RESTORED, randomUUID(), id, actor],
+        );
+      }
+      return trackerDto(tracker, actor);
+    });
   }
 
   async members(actor: string, id: string) {
@@ -226,7 +243,17 @@ export class TrackerService {
       if (tracker.archived) throw new ConflictException('Restore the tracker before changing its roster.');
       const found = await client.query<{ id: string }>('SELECT id FROM platform.accounts WHERE email=$1 AND enabled', [email]);
       if (!found.rows[0]) throw new NotFoundException('Could not add that account.');
-      await client.query('INSERT INTO consistency.memberships(tracker_id,account_id) VALUES($1,$2) ON CONFLICT(tracker_id,account_id) DO UPDATE SET active=true', [id, found.rows[0].id]);
+      const recipientId = found.rows[0].id;
+      const changed = await client.query(
+        `INSERT INTO consistency.memberships(tracker_id,account_id) VALUES($1,$2)
+         ON CONFLICT(tracker_id,account_id) DO UPDATE SET active=true WHERE NOT consistency.memberships.active`,
+        [id, recipientId],
+      );
+      if (changed.rowCount && recipientId !== actor) {
+        await enqueueNotification(client, {
+          type: NOTIFICATION_EVENT.TRACKER_ACCESS_GRANTED, sourceId: randomUUID(), trackerId: id, recipientId,
+        });
+      }
     });
   }
 
@@ -235,7 +262,15 @@ export class TrackerService {
     await this.db.transaction(async client => {
       const tracker = await this.lookup(actor, id, client, true);
       if (tracker.archived) throw new ConflictException('Restore the tracker before changing its roster.');
-      await client.query('UPDATE consistency.memberships SET active=false WHERE tracker_id=$1 AND account_id=$2', [id, member]);
+      const changed = await client.query(
+        'UPDATE consistency.memberships SET active=false WHERE tracker_id=$1 AND account_id=$2 AND active',
+        [id, member],
+      );
+      if (changed.rowCount) {
+        await enqueueNotification(client, {
+          type: NOTIFICATION_EVENT.TRACKER_ACCESS_REMOVED, sourceId: randomUUID(), trackerId: id, recipientId: member,
+        });
+      }
     });
   }
 

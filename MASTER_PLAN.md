@@ -105,3 +105,9 @@ Production deployment and credential updates remain outside this approval.
 | DBL-T-017 | Add the month setting migration and server visibility rules. Active members can discover the owner through All. Private months and days withhold data at API boundaries. A migration fixture verifies historical protection and fresh defaults. Regenerate contracts. |
 | DBL-T-018 | Add Shared and Private controls using the existing visibility and confirmation pattern. Verify the owner appears in a member's All view, month changes persist, private cards disappear, and the owner retains access. Add the desktop divider and verify drag and keyboard resizing. Update the design system. |
 | DBL-T-019 | Run local build, checks, API integration, and browser regressions. Verify the production migration, push to `main` and merge to `master` after release checks. Retain the migration on recovery and preserve month enforcement in the API. |
+
+## Notifications, Inbox, and Chat
+
+**DBL-REQ-015.** The owner approved G1 and G2 for the notification module, unified Inbox, and tracker-scoped direct chat on 2027-01-02. Launch includes HTML-only Gmail mail, opt-in Firebase push, in-app activity, one configurable daily background trigger, and the three-type/two-item Inbox above Profile. Use active tracker membership and sharing policy to protect private activity.
+
+**DBL-NIC-R1.** The owner approved G3 and autonomous local implementation on 2027-01-02. The [combined implementation runbook](brainstorming/21-notifications-inbox-chat-implementation-runbook.md) defines phases, dependencies, task IDs, and verification. Live external delivery and production release require their applicable authorization.

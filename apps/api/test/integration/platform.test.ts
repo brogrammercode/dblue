@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import type { INestApplication } from '@nestjs/common';
 import { Pool } from 'pg';
@@ -412,5 +412,92 @@ describe('platform over HTTP and PostgreSQL', () => {
     await as(member, 'get', memberDay).expect(200).expect(result => {
       expect(result.body).toMatchObject({ locked: true, tasks: [], total: 0 });
     });
+  });
+
+  it('scopes chat to active tracker members and records one durable outbox event per send or access change', async () => {
+    const owner = await fixture();
+    const member = await fixture();
+    const tracker = (await as(owner, 'post', '/trackers').send({ name: 'Chat test tracker', timeZone: 'UTC' }).expect(201)).body.id;
+    const trackerMembers = '/trackers/' + tracker + '/members';
+    const create = { trackerId: tracker, memberId: member.id };
+    const chat = '/chat/conversations';
+    const settingPath = '/admin/settings/CHAT_ENABLED';
+    const settings = (await as(admin, 'get', '/admin/settings').expect(200)).body as { key: string; revision: number }[];
+    const setting = settings.find(item => item.key === 'CHAT_ENABLED')!;
+    await as(owner, 'post', chat).send(create).expect(404);
+    const enabled = (await as(admin, 'patch', settingPath).send({ value: true, revision: setting.revision }).expect(200)).body;
+    try {
+      await as(owner, 'post', chat).send(create).expect(404);
+      await as(owner, 'post', trackerMembers).send({ email: member.email }).expect(204);
+      await as(owner, 'post', trackerMembers).send({ email: member.email }).expect(204);
+      const [first, second] = await Promise.all([
+        as(owner, 'post', chat).send(create).expect(201),
+        as(member, 'post', chat).send({ trackerId: tracker, memberId: owner.id }).expect(201),
+      ]);
+      expect(first.body.id).toBe(second.body.id);
+      const path = chat + '/' + first.body.id;
+      const message = { clientMessageId: randomUUID(), body: 'Chat test message' };
+      await as(outsider, 'get', path + '/messages').expect(404);
+      await as(admin, 'post', path + '/messages').send(message).expect(404);
+      const sends = await Promise.all([
+        as(owner, 'post', path + '/messages').send(message).expect(201),
+        as(owner, 'post', path + '/messages').send(message).expect(201),
+      ]);
+      expect(sends[0].body).toEqual(sends[1].body);
+      await as(member, 'get', '/inbox/summary').expect(200).expect(result => {
+        expect(result.body).toMatchObject({
+          unread: 2, types: [
+            { type: 'CHAT', items: [{ id: first.body.id, unread: true }] },
+            { type: 'CONSISTENCY', items: [{ title: 'Tracker access granted' }] },
+          ],
+        });
+      });
+      const notices = (await as(member, 'get', '/inbox/items?type=CONSISTENCY').expect(200)).body;
+      const notice = notices.items.find((item: { trackerId: string }) => item.trackerId === tracker);
+      await as(outsider, 'patch', '/inbox/items/' + notice.id).send({ action: 'read' }).expect(404);
+      await as(member, 'patch', '/inbox/items/' + notice.id).send({ action: 'read' }).expect(200);
+      await as(member, 'get', '/inbox/items?type=CONSISTENCY').expect(200).expect(result => {
+        expect(result.body.items.find((item: { id: string }) => item.id === notice.id)).toMatchObject({ unread: false });
+      });
+      await as(owner, 'post', path + '/messages').send({ ...message, body: 'Different' }).expect(409);
+      const cursor = (await as(owner, 'get', path + '/messages').expect(200)).body.nextAfter;
+      await as(member, 'post', path + '/messages').send({ clientMessageId: randomUUID(), body: 'Reply' }).expect(201);
+      await as(member, 'get', path + '/messages').expect(200).expect(result => {
+        expect(result.body.items.map((item: { body: string }) => item.body)).toEqual(['Chat test message', 'Reply']);
+      });
+      await as(member, 'get', path + '/messages?after=' + cursor).expect(400);
+      await as(owner, 'get', path + '/messages?after=' + cursor).expect(200).expect(result => {
+        expect(result.body.items).toMatchObject([{ sequence: 2, body: 'Reply' }]);
+      });
+      await as(owner, 'put', path + '/read').send({ sequence: 2 }).expect(200, { sequence: 2 });
+      await as(owner, 'put', path + '/read').send({ sequence: 1 }).expect(200, { sequence: 2 });
+      const changingMembership = await db.connect();
+      try {
+        await changingMembership.query('BEGIN');
+        await changingMembership.query(
+          'SELECT 1 FROM consistency.memberships WHERE tracker_id=$1 AND account_id=$2 FOR UPDATE',
+          [tracker, member.id],
+        );
+        await as(owner, 'get', path + '/messages').expect(409);
+      } finally {
+        await changingMembership.query('ROLLBACK');
+        changingMembership.release();
+      }
+      await as(owner, 'delete', trackerMembers + '/' + member.id).expect(204);
+      await as(owner, 'delete', trackerMembers + '/' + member.id).expect(204);
+      await as(member, 'get', path + '/messages').expect(404);
+      await as(owner, 'get', path + '/messages').expect(404);
+      const events = await db.query(
+        'SELECT event_key,count(*)::int AS count FROM notifications.outbox_events WHERE tracker_id=$1 GROUP BY event_key ORDER BY event_key',
+        [tracker],
+      );
+      expect(events.rows).toEqual([
+        { event_key: 'CHAT_MESSAGE_CREATED', count: 2 },
+        { event_key: 'TRACKER_ACCESS_GRANTED', count: 1 },
+        { event_key: 'TRACKER_ACCESS_REMOVED', count: 1 },
+      ]);
+    } finally {
+      await as(admin, 'patch', settingPath).send({ value: false, revision: enabled.revision }).expect(200);
+    }
   });
 });

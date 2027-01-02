@@ -173,7 +173,9 @@ export function WorkspaceShell({
               {sidebar}
             </div>
             {sidebarFooter && (
-              <div className="mt-auto shrink-0 px-2 pt-3">{sidebarFooter}</div>
+              <div className="mt-auto shrink-0 px-2 pt-3" onClick={event => {
+                if ((event.target as HTMLElement).closest('a,[data-close-navigation]')) setMobileOpen(false);
+              }}>{sidebarFooter}</div>
             )}
           </aside>
         </div>

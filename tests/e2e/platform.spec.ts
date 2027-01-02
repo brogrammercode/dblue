@@ -149,6 +149,64 @@ async function confirmDialog(page: import('@playwright/test').Page, title: strin
   await dialog.getByRole('button', { name: buttonName, exact: true }).click();
 }
 
+test('Inbox opens tracker notices and carries chat between two browser sessions', async ({ browser }) => {
+  test.setTimeout(50_000);
+  const owner = await actor(browser);
+  const member = await actor(browser);
+  const prior = (await database.query("SELECT value FROM platform.settings WHERE key='CHAT_ENABLED'")).rows[0].value;
+  await database.query("UPDATE platform.settings SET value='true' WHERE key='CHAT_ENABLED'");
+  const csrf = (await owner.context.cookies()).find(cookie => cookie.name === 'dblue-local-csrf')!.value;
+  const headers = { Origin: WEB, 'x-csrf-token': csrf };
+  async function openNav(page: typeof owner.page) {
+    const button = page.getByRole('button', { name: 'Open navigation' });
+    if (await button.isVisible()) await button.click();
+  }
+  try {
+    const created = await owner.page.request.post(WEB + '/api/v1/trackers', {
+      headers, data: { name: 'Inbox test tracker', timeZone: 'UTC' },
+    });
+    expect(created.status()).toBe(201);
+    const { id } = await created.json();
+    const added = await owner.page.request.post(WEB + '/api/v1/trackers/' + id + '/members', {
+      headers, data: { email: member.email },
+    });
+    expect(added.status()).toBe(204);
+
+    await member.page.goto('/inbox');
+    await member.page.getByRole('button', { name: /Tracker access granted/ }).click();
+    await expect(member.page.getByRole('heading', { name: 'Inbox test tracker' })).toBeVisible();
+
+    await owner.page.goto('/apps/consistency-tracker/' + id);
+    await expect(owner.page.getByRole('heading', { name: 'Inbox test tracker' })).toBeVisible();
+    await openNav(owner.page);
+    await owner.page.getByRole('button', { name: 'New chat' }).click();
+    await owner.page.getByRole('dialog', { name: 'New chat' }).getByRole('button', { name: member.name }).click();
+    const composer = owner.page.getByRole('textbox', { name: 'Write a message' });
+    await composer.fill('Hello from the Inbox');
+    const expand = owner.page.getByRole('button', { name: 'Expand chat' });
+    if (await expand.isVisible()) {
+      await expand.click();
+      await expect(composer).toHaveValue('Hello from the Inbox');
+      await owner.page.getByRole('button', { name: 'Restore chat' }).click();
+    }
+    await owner.page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(owner.page.getByText('Hello from the Inbox', { exact: true })).toBeVisible();
+
+    await member.page.goto('/inbox?type=CHAT');
+    await member.page.getByRole('button', { name: new RegExp(owner.name) }).click();
+    await expect(member.page.getByText('Hello from the Inbox', { exact: true })).toBeVisible();
+    await member.page.getByRole('textbox', { name: 'Write a message' }).fill('Received from the Inbox');
+    await member.page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(member.page.getByText('Received from the Inbox', { exact: true })).toBeVisible();
+    await owner.page.bringToFront();
+    await expect(owner.page.getByText('Received from the Inbox', { exact: true })).toBeVisible({ timeout: 12000 });
+  } finally {
+    await database.query("UPDATE platform.settings SET value=$1 WHERE key='CHAT_ENABLED'", [JSON.stringify(prior)]);
+    await owner.context.close();
+    await member.context.close();
+  }
+});
+
 test('two users manage per-member repeatable tasks, day modal, visibility, and monthly green heatmaps', async ({ browser }) => {
   const owner = await actor(browser);
   const member = await actor(browser);
@@ -271,7 +329,11 @@ test('two users manage per-member repeatable tasks, day modal, visibility, and m
     const ownerCard = owner.page.getByRole('article', { name: /\(You\) heatmap/ });
     await ownerCard.getByRole('button', { name: new RegExp(today) }).click();
     await dayDialog.getByRole('button', { name: 'Skip day' }).click();
-    await confirmDialog(owner.page, 'Remove for this day only?', 'Skip day');
+    const [skipResult] = await Promise.all([
+      owner.page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/days/' + today + '/tasks/')),
+      confirmDialog(owner.page, 'Remove for this day only?', 'Skip day'),
+    ]);
+    expect(skipResult.status()).toBe(200);
     await expect(dayDialog.getByText('Read 20 pages')).toHaveCount(0);
     await dayDialog.getByRole('button', { name: 'Done', exact: true }).click();
 

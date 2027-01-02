@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, History, Link2, LogOut, Plus, Settings as SettingsIcon, ShieldCheck, Users } from 'lucide-react';
-import { api, ApiError, type Account, type AdminAccount, type Audit, type Bootstrap, type Page, type SecretMeta, type Setting } from '@dblue/api-client';
+import { api, ApiError, type Account, type AdminAccount, type Audit, type Bootstrap, type Page, type ScheduledJobStatus, type SecretMeta, type Setting } from '@dblue/api-client';
 import { AUTH_ERROR_MESSAGES, type AuthErrorCode, QUERY_KEYS, SETTING_KEYS } from '@dblue/constants';
 import {
   AuthLayout,
@@ -313,6 +313,11 @@ function Settings({ accountId }: { accountId: string }) {
   const secretsKey = [QUERY_KEYS.SECRETS, accountId];
   const settings = useQuery({ queryKey: settingsKey, queryFn: ({ signal }) => api<Setting[]>('/admin/settings', { signal }) });
   const secrets = useQuery({ queryKey: secretsKey, queryFn: ({ signal }) => api<SecretMeta[]>('/admin/secrets', { signal }) });
+  const jobStatus = useQuery({
+    queryKey: ['scheduled-job-status', accountId],
+    queryFn: ({ signal }) => api<ScheduledJobStatus>('/admin/scheduled-jobs/status', { signal }),
+    refetchInterval: 30_000,
+  });
 
   const [settingDrafts, setSettingDrafts] = useState<Record<string, { value: unknown; revision: number }>>({});
   const [secretDrafts, setSecretDrafts] = useState<Record<string, { value: string; revision: number }>>({});
@@ -440,6 +445,20 @@ function Settings({ accountId }: { accountId: string }) {
         );
       })}
 
+      <Panel title="Job and delivery history" refreshing={Boolean(jobStatus.data && jobStatus.isFetching)}>
+        {jobStatus.isPending && <Skeleton label="Loading job status" rows={2} />}
+        {jobStatus.isError && <Button variant="secondary" onClick={() => void jobStatus.refetch()}>Retry job status</Button>}
+        {jobStatus.data && (
+          <div className="grid gap-2 text-sm">
+            <p>Requested schedule {jobStatus.data.requestedTime} {jobStatus.data.timeZone} · {jobStatus.data.enabled ? 'Enabled' : 'Paused'}</p>
+            <p>{jobStatus.data.lastRun ? `Last run ${jobStatus.data.lastRun.date} · ${jobStatus.data.lastRun.status}` : 'No trigger has run yet.'}</p>
+            {jobStatus.data.deliveries.length > 0 && <ul className="grid gap-1">
+              {jobStatus.data.deliveries.map(item => <li key={item.channel + item.status}>{item.channel} · {item.status} · {item.count}</li>)}
+            </ul>}
+          </div>
+        )}
+      </Panel>
+
       <Panel title="Provider credentials" refreshing={Boolean(secrets.data && secrets.isFetching)}>
         <p className="text-[13px] text-text-muted">Stored in PostgreSQL and never returned after saving. Enter a new value to set or rotate a credential.</p>
         {secrets.isPending && <Skeleton rows={2} label="Loading credentials" />}
@@ -468,6 +487,7 @@ function Settings({ accountId }: { accountId: string }) {
                     }
                     type="password"
                     autoComplete="new-password"
+                    showReveal={!item.writeOnly}
                     placeholder={item.configured ? 'Enter new value to rotate' : 'Enter credential value'}
                     value={draft?.value ?? ''}
                     onChange={event => {

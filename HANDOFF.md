@@ -1,5 +1,7 @@
 # Handoff
 
+- `DBL-NIC-R1` has G1–G3 approval for autonomous local implementation. The local flow now includes the Inbox dock, full feed, tracker access and archive notices, floating chat, preferences, the HTML Gmail and FCM adapters, and an authenticated shared trigger. Feature migrations through `20270102223700` applied locally and to the isolated test database. External channels remain off by default. Continue with approved Preview credentials, hosted scheduler provisioning and acknowledgement, and live smoke verification. Optional reminders, digests, per-category preferences and quiet-hour policy remain pending. Preserve unrelated working-tree changes. [Combined runbook](brainstorming/21-notifications-inbox-chat-implementation-runbook.md)
+
 - `TRACKER-VISIBILITY-01-r1` shipped at `07391d3` on `master` through [PR #8](https://github.com/brogrammercode/dblue/pull/8). Migration `20270102160000` is recorded on local, test, and production Neon databases. The local development task was restored after Playwright. See [verification evidence](TEST_REPORT.md#dbl-tc-013--tracker-sharing-and-desktop-sidebar).
 
 - The custom Google redirect flow was already implemented on the current branch. Keep the existing database-backed credential configuration described below. The logo and heatmap follow-up replaces the shared brand mark and browser icons, and uses explicit heatmap color classes in cells, progress, and legends.

@@ -88,6 +88,12 @@ Vite and NestJS write build artifacts to each app's `dist/`. Commit the OpenAPI 
 
 The Web and Admin `components.json` files target the shared `@dblue/ui` catalogue. To add a missing component, run `pnpm dlx shadcn@latest add <component>` from `apps/web` or `apps/admin`, then review the generated code and dependencies in `packages/ui`. Use the Dblue theme and the [Web rulebook](brainstorming/07-web-rulebook.md#mandatory-shadcnui-components) when composing features.
 
+## Inbox, chat, and notifications
+
+The API modules live under `apps/api/src/modules/chat`, `notifications`, and `scheduled-jobs`. Web components are in `apps/web/src/features/inbox`. The mail HTML template is packaged with the API and the browser push worker is served from `apps/web/public`.
+
+Apply local migrations with `pnpm db:migrate` and `pnpm db:migrate:test`. Use Admin → Settings → Chat to enable the local feature, then open a tracker shared with another active user and choose **New chat** from the Inbox above Profile. Run `pnpm test:integration` and `pnpm test:e2e -g "Inbox opens"` for the focused flows. Live transport and scheduler setup are covered in the [combined implementation runbook](brainstorming/21-notifications-inbox-chat-implementation-runbook.md#8-local-enablement-and-hosted-trigger-handoff).
+
 ## Staging
 
 The owner imports the repository into Vercel with separate projects for `apps/web`, `apps/admin`, and `apps/api`. See the [folder and deployment guide](brainstorming/05-folder-and-file-structure-rules.md). Configure the API project with the pooled Neon credential and a secure one-time setup token, and run the migrations through a separate direct Neon connection before deployment.

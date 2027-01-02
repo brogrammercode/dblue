@@ -14,10 +14,19 @@ const page = (item) => obj({ items: arr(item), nextCursor: nullable(text) });
 const trackerFields = { id: text, name: text, date: text, owner: boolean };
 const visibility = { type: 'string', enum: ['private', 'members'] };
 const schemas = {
+  InboxItem: obj({ id: text, type: { type: 'string', enum: ['CHAT','CONSISTENCY','PLATFORM'] }, title: text, subtitle: text, time: text, unread: boolean, unreadCount: integer, trackerId: nullable(text), avatarUrl: nullable(text) }),
+  InboxSummary: obj({ unread: integer, hasMoreTypes: boolean, chatEnabled: boolean, types: arr(obj({ type: text, count: integer, unread: integer, items: arr(ref('InboxItem')), hasMore: boolean })) }),
+  InboxPreferences: obj({ email: boolean, push: boolean, emailAvailable: boolean, pushConfig: nullable(obj({ projectId: text, apiKey: text, appId: text, messagingSenderId: text, vapidKey: text })) }),
+  ScheduledJobStatus: obj({ enabled: boolean, requestedTime: text, timeZone: text, lastRun: nullable(obj({ date: text, status: text, startedAt: text, completedAt: nullable(text) })), deliveries: arr(obj({ channel: text, status: text, count: integer })) }),
+  ChatContact: obj({ id: text, name: text, avatarUrl: nullable(text) }),
+  ChatDetail: obj({ id: text, trackerId: text, firstMember: text, secondMember: text, peer: obj({ id: text, name: text, avatarUrl: nullable(text), archived: boolean }) }),
+  ChatConversation: obj({ id: text, trackerId: text, firstMember: text, secondMember: text }),
+  ChatMessage: obj({ id: text, sequence: integer, senderId: text, clientMessageId: text, body: text, createdAt: text }),
+  ChatHistory: obj({ items: arr(ref('ChatMessage')), nextBefore: nullable(text), nextAfter: nullable(text), hasMoreAfter: boolean }),
   Account: obj({ id: text, email: text, name: text, admin: boolean, avatarUrl: nullable(text) }),
   AdminAccount: obj({ id: text, email: text, name: text, admin: boolean, enabled: boolean, linked: boolean, avatarUrl: nullable(text) }),
   Bootstrap: obj({ googleClientId: nullable(text), setupAvailable: boolean }),
-  Workspace: obj({ enabledTools: arr(text), batchSize: integer, concurrency: integer, workspaceStaleMs: integer, trackerStaleMs: integer, retentionMs: integer }),
+  Workspace: obj({ enabledTools: arr(text), chatPollMs: integer, inboxPollMs: integer, batchSize: integer, concurrency: integer, workspaceStaleMs: integer, trackerStaleMs: integer, retentionMs: integer }),
   TrackerItem: obj({ ...trackerFields, status: { type: 'string', enum: ['active', 'archived'] } }, []),
   Tracker: obj({ ...trackerFields, timeZone: text, archived: boolean }),
   HeatmapCell: obj({
@@ -83,7 +92,7 @@ const schemas = {
   Member: obj({ id: text, name: text, email: text, avatarUrl: nullable(text) }),
   HeatmapMember: obj({ id: text, name: text, avatarUrl: nullable(text) }),
   Setting: obj({ key: text, category: text, label: text, value: {}, revision: integer }),
-  SecretMeta: obj({ key: text, category: text, label: text, configured: boolean, revision: integer }),
+  SecretMeta: obj({ key: text, category: text, label: text, configured: boolean, revision: integer, writeOnly: boolean }),
   Audit: obj({ id: text, at: text, actor: text, action: text, target: text, details: obj({ previous: {}, value: {}, configured: boolean, revision: integer }, []) }),
   Problem: obj({ type: text, title: text, status: integer, detail: text, requestId: text, errors: arr(obj({ field: text, message: text })) }, ['type','title','status','detail']),
 };
@@ -124,6 +133,21 @@ const definitions = [
   ['get','/trackers/{id}/members',200,arr(ref('Member'))],
   ['post','/trackers/{id}/members',204,null,obj({ email: text })],
   ['delete','/trackers/{id}/members/{member}',204],
+  ['post','/chat/conversations',201,ref('ChatConversation'),obj({ trackerId: text, memberId: text })],
+  ['get','/chat/contacts',200,page(ref('ChatContact'))],
+  ['get','/chat/conversations/{id}',200,ref('ChatDetail')],
+  ['get','/chat/conversations/{id}/messages',200,ref('ChatHistory')],
+  ['post','/chat/conversations/{id}/messages',201,ref('ChatMessage'),obj({ clientMessageId: text, body: text })],
+  ['put','/chat/conversations/{id}/read',200,obj({ sequence: integer }),obj({ sequence: integer })],
+  ['get','/inbox/summary',200,ref('InboxSummary')],
+  ['get','/inbox/items',200,page(ref('InboxItem'))],
+  ['patch','/inbox/items/{id}',200,obj({ updated: boolean }),obj({ action: { type: 'string', enum: ['read','dismiss'] } })],
+  ['get','/inbox/preferences',200,ref('InboxPreferences')],
+  ['put','/inbox/preferences',200,obj({ email: boolean, push: boolean }),obj({ email: boolean, push: boolean })],
+  ['put','/inbox/devices/{id}',200,obj({ updated: boolean }),obj({ token: text })],
+  ['delete','/inbox/devices/{id}',204],
+  ['post','/internal/scheduled-jobs/trigger',200,obj({ status: text, runDate: text },['status']),obj({ scheduledAt: text })],
+  ['get','/admin/scheduled-jobs/status',200,ref('ScheduledJobStatus')],
 ];
 
 async function run() {
@@ -137,6 +161,10 @@ async function run() {
       const operation = document.paths['/api/v1' + path]?.[method];
       if (!operation) throw new Error('Missing operation: ' + method + ' ' + path);
       operation.security = publicRoute ? [] : [{ cookie: [] }];
+      if (path === '/internal/scheduled-jobs/trigger') {
+        document.components.securitySchemes.scheduler = { type: 'http', scheme: 'bearer' };
+        operation.security = [{ scheduler: [] }];
+      }
       operation.parameters = [...path.matchAll(/\{(\w+)\}/g)].map(([,name]) => ({ name, in: 'path', required: true, schema: text }));
       if (method === 'get' && path === '/trackers') {
         operation.parameters.push(...['fields','archived','cursor','limit'].map(name => ({ name, in: 'query', schema: name === 'limit' ? integer : text })));
@@ -149,6 +177,15 @@ async function run() {
       }
       if (method === 'get' && path === '/trackers/{id}/days/{date}') {
         operation.parameters.push({ name: 'memberId', in: 'query', schema: text });
+      }
+      if (method === 'get' && path === '/chat/conversations/{id}/messages') {
+        operation.parameters.push(...['before','after'].map(name => ({ name, in: 'query', schema: text })));
+      }
+      if (method === 'get' && path === '/chat/contacts') {
+        operation.parameters.push({ name: 'trackerId', in: 'query', required: true, schema: text }, { name: 'after', in: 'query', schema: text });
+      }
+      if (method === 'get' && path === '/inbox/items') {
+        operation.parameters.push(...['type','cursor'].map(name => ({ name, in: 'query', schema: text })));
       }
       if (method === 'get' && path === '/admin/audit') operation.parameters.push({ name: 'cursor', in: 'query', schema: text });
       if (method === 'get' && path === '/auth/google/callback') {

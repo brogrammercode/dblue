@@ -5,3 +5,5 @@ allowBuilds:
   esbuild: true
   '@nestjs/core': true
   '@scarf/scarf': false
+  '@firebase/util': false
+  protobufjs: false
