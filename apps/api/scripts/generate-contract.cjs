@@ -14,6 +14,7 @@ const page = (item) => obj({ items: arr(item), nextCursor: nullable(text) });
 const trackerFields = { id: text, name: text, date: text, owner: boolean };
 const schemas = {
   Account: obj({ id: text, email: text, name: text, admin: boolean }),
+  AdminAccount: obj({ id: text, email: text, name: text, admin: boolean, enabled: boolean, linked: boolean }),
   Bootstrap: obj({ googleClientId: nullable(text), setupAvailable: boolean }),
   Workspace: obj({ enabledTools: arr(text), batchSize: integer, concurrency: integer, workspaceStaleMs: integer, trackerStaleMs: integer, retentionMs: integer }),
   TrackerItem: obj({ ...trackerFields, status: { type: 'string', enum: ['active', 'archived'] } }, []),
@@ -39,6 +40,7 @@ const definitions = [
   ['patch','/admin/settings/{key}',200,obj({ key: text, value: {}, revision: integer }),obj({ value: {}, revision: integer })],
   ['get','/admin/secrets',200,arr(ref('SecretMeta'))],
   ['put','/admin/secrets/{key}',200,obj({ key: text, configured: boolean, revision: integer }),obj({ value: text, revision: integer })],
+  ['get','/admin/accounts',200,arr(ref('AdminAccount'))],
   ['post','/admin/accounts',201,obj({ admitted: boolean }),obj({ email: text })],
   ['get','/admin/audit',200,page(ref('Audit'))],
   ['get','/trackers',200,page(ref('TrackerItem'))],

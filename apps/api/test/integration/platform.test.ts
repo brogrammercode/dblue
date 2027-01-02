@@ -55,6 +55,10 @@ describe('platform over HTTP and PostgreSQL', () => {
     const result = await request(app.getHttpServer()).get('/api/v1/me').expect(401).expect('cache-control', 'private, no-store');
     expect(result.body.status).toBe(401);
     await as(owner, 'get', '/admin/settings').expect(403);
+    await as(owner, 'get', '/admin/accounts').expect(403);
+    const accounts = (await as(admin, 'get', '/admin/accounts').expect(200)).body as Array<Record<string, unknown>>;
+    expect(accounts.some(row => row.email === admin.email && row.admin === true)).toBe(true);
+    expect(accounts.every(row => !('google_sub' in row))).toBe(true);
     await request(app.getHttpServer()).get('/api/v1/bootstrap').expect(200);
     await as(owner, 'post', '/trackers').unset('x-csrf-token').send({ name: 'Rejected', timeZone: 'UTC' }).expect(403);
     await as(owner, 'post', '/trackers').set('Origin', 'https://unapproved.example').send({ name: 'Rejected', timeZone: 'UTC' }).expect(403);

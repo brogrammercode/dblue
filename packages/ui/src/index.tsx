@@ -11,6 +11,42 @@ import { cn } from './lib/utils';
 
 export { Badge } from './components/badge';
 export { AuthLayout } from './components/auth-layout';
+export { Dialog } from './components/dialog';
+export { ConfirmDialog } from './components/confirm-dialog';
+export {
+  ActionMenu,
+  ActionMenuGroup,
+  ActionMenuItem,
+  ActionMenuSeparator,
+  HoldToDeleteItem,
+} from './components/action-menu';
+export {
+  ToastViewport,
+  toast,
+  pushToast,
+  dismissToast,
+  clearToasts,
+  type ToastVariant,
+  type ToastOptions,
+  type ToastItem,
+  type ToastAction,
+} from './components/toast';
+export {
+  BrandMark,
+  CompactCard,
+  ContextTab,
+  ContextTabs,
+  ShortcutHint,
+  SidePanel,
+  SidebarBadge,
+  SidebarCount,
+  SidebarSection,
+  TagChip,
+  TopBarButton,
+  WorkspaceShell,
+  railItemClassName,
+  sidebarItemClassName,
+} from './components/workspace-shell';
 export { Card, CardContent, CardDescription } from './components/card';
 export { Checkbox } from './components/checkbox';
 export { Item } from './components/item';
@@ -46,12 +82,12 @@ export function InputField({ label, id, type, className, ...props }: ComponentPr
   const isPassword = type === 'password';
   const [revealed, setRevealed] = useState(false);
   const inputClasses = cn(
-    'h-10 rounded-[9px] border-input-border bg-surface px-3 text-[13.5px] text-text shadow-[0_1px_2px_rgba(0,0,0,0.02)] placeholder:text-placeholder focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-text/10 md:text-[13.5px]',
+    'h-10 rounded-[9px] border-input-border bg-surface px-3 text-[13.5px] text-text shadow-[0_1px_2px_rgba(0,0,0,0.02)] placeholder:text-placeholder read-only:bg-surface read-only:text-text-secondary focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-text/10 md:text-[13.5px]',
     isPassword && 'pr-10',
     className,
   );
   return <div className="grid gap-1.5">
-    <Label htmlFor={inputId} className="text-[13px]/4 font-medium text-[#18181b]">{label}</Label>
+    <Label htmlFor={inputId} className="flex items-center gap-1.5 text-[13px]/4 font-medium text-[#18181b]">{label}</Label>
     {isPassword ? (
       <div className="relative">
         <Input {...props} id={inputId} type={revealed ? 'text' : 'password'} className={inputClasses} />
@@ -89,7 +125,7 @@ export function Skeleton({ rows = 3, label = 'Loading content' }: { rows?: numbe
 }
 
 export function Panel({ title, refreshing, children }: { title?: string; refreshing?: boolean; children: ReactNode }) {
-  return <Card className="min-w-0 gap-3 overflow-visible border border-border bg-surface py-5 text-[14px]/[21px] shadow-[0_1px_2px_rgba(0,0,0,0.02)] ring-0">
+  return <Card className="min-w-0 gap-3 overflow-visible rounded-[12px] border border-border bg-surface py-5 text-[13.5px]/[20px] shadow-none ring-0">
     {title && <CardHeader className="px-5"><h2>{title} {refreshing && <small className="ml-2 text-xs font-medium text-text-muted" role="status">Refreshing&hellip;</small>}</h2></CardHeader>}
     <CardContent className="grid gap-3 px-5">{children}</CardContent>
   </Card>;

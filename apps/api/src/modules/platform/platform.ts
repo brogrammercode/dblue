@@ -26,6 +26,22 @@ class PlatformService {
     };
   }
 
+  async accounts() {
+    const { rows } = await this.db.query<{
+      id: string;
+      email: string;
+      name: string;
+      admin: boolean;
+      enabled: boolean;
+      linked: boolean;
+    }>(
+      `SELECT id, email, display_name AS name, is_admin AS admin, enabled, (google_sub IS NOT NULL) AS linked
+       FROM platform.accounts
+       ORDER BY is_admin DESC, email ASC`,
+    );
+    return rows;
+  }
+
   async invite(actor: string, email: string) {
     await this.db.transaction(async client => {
       const result = await client.query<{ id: string }>('INSERT INTO platform.accounts(email,display_name) VALUES($1,$1) ON CONFLICT(email) DO NOTHING RETURNING id', [email]);
@@ -89,6 +105,12 @@ class PlatformController {
     const actor = await this.auth.require(req, { admin: true, write: true });
     const body = parse(UPDATE_SECRET, input);
     return this.secrets.set(actor.id, key, body.value, body.revision);
+  }
+
+  @Get('admin/accounts')
+  async accounts(@Req() req: Request) {
+    await this.auth.require(req, { admin: true });
+    return this.service.accounts();
   }
 
   @Post('admin/accounts')

@@ -3,6 +3,7 @@ import type { components } from './generated';
 
 type Schema = components['schemas'];
 export type Account = Schema['Account'];
+export type AdminAccount = Schema['AdminAccount'];
 export type Bootstrap = Schema['Bootstrap'];
 export type Workspace = Schema['Workspace'];
 export type TrackerItem = Required<Schema['TrackerItem']>;
