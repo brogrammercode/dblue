@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, type Account, type Audit, type Bootstrap, type Page, type Setting } from '@dblue/api-client';
-import { QUERY_KEYS, SETTING_KEYS } from '@dblue/constants';
-import { Alert, Badge, Button, Checkbox, GoogleButton, InputField, Item, Label, Panel, Skeleton } from '@dblue/ui';
+import { AUTH_ERROR_MESSAGES, type AuthErrorCode, QUERY_KEYS, SETTING_KEYS } from '@dblue/constants';
+import { Alert, AuthLayout, Badge, Button, Checkbox, GoogleButton, InputField, Item, Label, Panel, Skeleton } from '@dblue/ui';
 
 export function Admin() {
   const cache = useQueryClient();
@@ -15,21 +15,23 @@ export function Admin() {
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
     onSuccess: async () => { await cache.cancelQueries(); cache.clear(); navigate('/sign-in'); },
   });
-  if (session.isPending || (!session.data?.admin && bootstrap.isPending)) return <main className="mx-auto w-full max-w-[1248px] px-4 py-5 md:p-8"><Skeleton label="Loading admin" /></main>;
+  if (session.isPending) return <AuthLayout brand="Dblue Admin" title="Sign in to Admin">
+    <Skeleton label="Checking your session" rows={2} />
+  </AuthLayout>;
   if (session.error && (!(session.error instanceof ApiError) || session.error.status !== 401)) {
-    return <main className="mx-auto w-full max-w-[1248px] px-4 py-5 md:p-8"><Alert>{session.error.message}<Button variant="secondary" onClick={() => void session.refetch()}>Retry</Button></Alert></main>;
+    return <AuthLayout brand="Dblue Admin" title="Sign in to Admin">
+      <Alert>{session.error.message}<Button variant="secondary" onClick={() => void session.refetch()}>Retry</Button></Alert>
+    </AuthLayout>;
   }
   if (!session.data || session.error) {
-    if (bootstrap.error) return <main className="mx-auto w-full max-w-[1248px] px-4 py-5 md:p-8"><Alert>{bootstrap.error.message}<Button variant="secondary" onClick={() => void bootstrap.refetch()}>Retry</Button></Alert></main>;
-    const setup = bootstrap.data?.setupAvailable;
-    const route = setup ? '/manage/setup' : '/sign-in';
-    if (location.pathname !== route) return <Navigate to={route} replace />;
-    return <main className="mx-auto mt-[8vh] grid w-full max-w-[640px] gap-4 px-4 py-5 md:p-8"><h1>Dblue Admin</h1>
-      <Identity setup={Boolean(setup)} clientId={bootstrap.data?.googleClientId ?? ''} onDone={async () => {
-        await cache.invalidateQueries({ queryKey: [QUERY_KEYS.SESSION] });
-        navigate('/manage/settings');
-      }} />
-    </main>;
+    if (location.pathname !== '/sign-in') return <Navigate to="/sign-in" replace />;
+    const setup = Boolean(bootstrap.data?.setupAvailable);
+    return <AuthLayout brand="Dblue Admin" title={setup ? 'Set up the first administrator' : 'Sign in to Admin'}
+      description={setup ? 'Enter the workspace settings, then confirm the administrator’s Google account.' : 'Use the Google account approved for administration.'}>
+      {bootstrap.isPending && <Skeleton label="Loading sign-in" rows={2} />}
+      {bootstrap.error && <Alert>{bootstrap.error.message}<Button variant="secondary" onClick={() => void bootstrap.refetch()}>Retry</Button></Alert>}
+      {bootstrap.data && !bootstrap.error && <Identity setup={setup} />}
+    </AuthLayout>;
   }
   const identity = session.data;
   if (!identity.admin) return <main className="mx-auto w-full max-w-[1248px] px-4 py-5 md:p-8"><Panel title="Access denied"><p>This account cannot access Dblue Admin.</p><Button pending={logout.isPending} onClick={() => logout.mutate()}>Sign out</Button>{logout.error && <Alert>{logout.error.message}</Alert>}</Panel></main>;
@@ -54,27 +56,40 @@ export function Admin() {
   </div>;
 }
 
-function Identity({ setup, clientId, onDone }: { setup: boolean; clientId: string; onDone: () => Promise<void> }) {
-  const [proposal, setProposal] = useState<{ clientId: string; origins: string[]; setupToken: string }>();
+function redirectToGoogle(authorizationUrl: string) {
+  const target = new URL(authorizationUrl);
+  if (target.origin !== 'https://accounts.google.com') {
+    throw new Error('Google sign-in redirect was rejected.');
+  }
+  window.location.assign(target.toString());
+}
+
+function authErrorMessage(search: string) {
+  const code = new URLSearchParams(search).get('auth_error');
+  if (!code || !Object.hasOwn(AUTH_ERROR_MESSAGES, code)) return '';
+  return AUTH_ERROR_MESSAGES[code as AuthErrorCode];
+}
+
+function Identity({ setup }: { setup: boolean }) {
+  const location = useLocation();
+  const callbackError = authErrorMessage(location.search);
   const [setupFields, setSetupFields] = useState({ clientId: '', origins: window.location.origin });
   const [formError, setFormError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  const effectiveId = setup ? proposal?.clientId : clientId;
-  const challenge = useQuery({
-    queryKey: ['challenge', attempt], enabled: Boolean(effectiveId),
-    queryFn: ({ signal }) => api<{ nonce: string }>('/auth/challenge', { signal }), staleTime: Infinity, gcTime: 0,
+  const startLogin = useMutation({
+    mutationFn: () => api<{ authorizationUrl: string }>('/auth/google/start', { method: 'POST', body: {} }),
+    onSuccess: ({ authorizationUrl }) => redirectToGoogle(authorizationUrl),
   });
-  const login = useMutation({
-    mutationFn: (credential: string) => api<Account>(setup ? '/setup/complete' : '/auth/google', {
-      method: 'POST', body: setup ? { ...proposal, credential } : { credential },
-    }),
-    onSuccess: async () => { setProposal(undefined); await onDone(); },
-    onError: () => { setProposal(undefined); setAttempt(value => value + 1); },
+  const startSetup = useMutation({
+    mutationFn: (payload: { clientId: string; origins: string[]; setupToken: string }) =>
+      api<{ authorizationUrl: string }>('/setup/start', { method: 'POST', body: payload }),
+    onSuccess: ({ authorizationUrl }) => redirectToGoogle(authorizationUrl),
   });
+  const pending = startLogin.isPending || startSetup.isPending;
+  const activeError = startSetup.error ?? startLogin.error;
   const configure = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    login.reset();
+    startSetup.reset();
     setFormError('');
     const id = String(fields.get('clientId')).trim().replace(/^GOOGLE_CLIENT_ID\s*=\s*/, '');
     const inputOrigins = String(fields.get('origins')).trim();
@@ -90,37 +105,32 @@ function Identity({ setup, clientId, onDone }: { setup: boolean; clientId: strin
       return;
     }
     if (setupToken.length < 32 || setupToken.length > 256) {
-      setFormError('One-time setup secret: copy the complete value of INITIAL_ADMIN_SETUP_TOKEN from .env.local.');
+      setFormError('Enter the complete INITIAL_ADMIN_SETUP_TOKEN configured for this API environment.');
       return;
     }
-    setProposal({ clientId: id, origins, setupToken });
-    event.currentTarget.reset();
-    setAttempt(value => value + 1);
+    startSetup.mutate({ clientId: id, origins, setupToken });
   };
-  return <Panel title={setup ? 'Set up the first administrator' : 'Sign in to Admin'}>
-    {setup && !proposal && <form className="grid gap-4" onSubmit={configure}>
-      <InputField label="Google client ID" required name="clientId" defaultValue={setupFields.clientId} />
-      <InputField label="Allowed origins, separated by commas" required name="origins" defaultValue={setupFields.origins} />
+  return <>
+    {setup ? <form className="grid gap-4" onSubmit={configure}>
+      <InputField label="Google client ID" required name="clientId" value={setupFields.clientId}
+        onChange={event => setSetupFields(previous => ({ ...previous, clientId: event.target.value }))} />
+      <InputField label="Allowed origins, separated by commas" required name="origins" value={setupFields.origins}
+        onChange={event => setSetupFields(previous => ({ ...previous, origins: event.target.value }))} />
       <InputField label="One-time setup secret" required type="password" name="setupToken" autoComplete="off" />
-      <Button type="submit">Continue to Google</Button>
-    </form>}
-    {effectiveId && challenge.isPending && <Skeleton rows={1} />}
-    {effectiveId && challenge.data && !login.isPending && <GoogleButton clientId={effectiveId} nonce={challenge.data.nonce} onCredential={value => login.mutate(value)} />}
-    {setup && proposal && !login.isPending && <Button variant="ghost" className="justify-self-start" onClick={() => setProposal(undefined)}>Change setup details</Button>}
-    {login.isPending && <Button pending>Verifying sign-in</Button>}
-    {challenge.error && <Alert>{challenge.error.message} <Button variant="secondary" onClick={() => void challenge.refetch()}>Retry</Button></Alert>}
+      <Button type="submit" pending={startSetup.isPending}>Continue to Google</Button>
+    </form> : <GoogleButton pending={startLogin.isPending} onClick={() => startLogin.mutate()} />}
     {formError && <Alert>{formError}</Alert>}
-    {login.error && <Alert>
-      {login.error.message}
-      {login.error instanceof ApiError && login.error.fieldErrors.length > 0 && <ul className="list-disc pl-5">
-        {login.error.fieldErrors.map(({ field, message }) => {
+    {(activeError || (!pending && callbackError)) && <Alert>
+      {activeError?.message ?? callbackError}
+      {activeError instanceof ApiError && activeError.fieldErrors.length > 0 && <ul className="list-disc pl-5">
+        {activeError.fieldErrors.map(({ field, message }) => {
           const label = field === 'clientId' ? 'Google client ID' : field === 'setupToken' ? 'One-time setup secret'
-            : field.startsWith('origins') ? 'Allowed origins' : field === 'credential' ? 'Google sign-in response' : 'Setup request';
+            : field.startsWith('origins') ? 'Allowed origins' : 'Setup request';
           return <li key={field + message}>{label}: {message}</li>;
         })}
       </ul>}
     </Alert>}
-  </Panel>;
+  </>;
 }
 
 function Settings({ accountId }: { accountId: string }) {

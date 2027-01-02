@@ -1,10 +1,10 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChartNoAxesColumnIncreasing, LayoutGrid, X } from 'lucide-react';
 import { api, ApiError, type Account, type Bootstrap, type Workspace } from '@dblue/api-client';
-import { QUERY_KEYS, TRACKER_ID } from '@dblue/constants';
-import { Alert, Button, Card, CardContent, CardDescription, GoogleButton, Panel, Skeleton } from '@dblue/ui';
+import { AUTH_ERROR_MESSAGES, type AuthErrorCode, QUERY_KEYS, TRACKER_ID } from '@dblue/constants';
+import { Alert, AuthLayout, Button, Card, CardContent, CardDescription, GoogleButton, Panel, Skeleton } from '@dblue/ui';
 import { RequestQueue } from './request-queue';
 import { useWorkspace } from './workspace-store';
 
@@ -38,12 +38,16 @@ export function App() {
     },
   });
 
-  if (session.isPending) return <main className="mx-auto w-full max-w-[1248px] px-4 py-5 md:p-8"><Skeleton label="Checking session" /></main>;
+  if (session.isPending) return <AuthLayout brand="Dblue" title="Sign in to your workspace">
+    <Skeleton label="Checking your session" rows={2} />
+  </AuthLayout>;
   if (session.error && (!(session.error instanceof ApiError) || session.error.status !== 401)) {
-    return <main className="mx-auto w-full max-w-[1248px] px-4 py-5 md:p-8"><Alert>{session.error.message} <Button variant="secondary" onClick={() => void session.refetch()}>Retry</Button></Alert></main>;
+    return <AuthLayout brand="Dblue" title="Sign in to your workspace">
+      <Alert>{session.error.message} <Button variant="secondary" onClick={() => void session.refetch()}>Retry</Button></Alert>
+    </AuthLayout>;
   }
   if (!session.data || session.error) return location.pathname === '/sign-in'
-    ? <SignIn onSuccess={async () => { await cache.invalidateQueries({ queryKey: [QUERY_KEYS.SESSION] }); navigate('/'); }} />
+    ? <SignIn />
     : <Navigate to="/sign-in" replace />;
 
   const toolAvailable = workspace.data?.enabledTools.includes(TRACKER_ID);
@@ -78,23 +82,33 @@ export function App() {
   </div>;
 }
 
-function SignIn({ onSuccess }: { onSuccess: () => Promise<void> }) {
-  const [attempt, setAttempt] = useState(0);
+function redirectToGoogle(authorizationUrl: string) {
+  const target = new URL(authorizationUrl);
+  if (target.origin !== 'https://accounts.google.com') {
+    throw new Error('Google sign-in redirect was rejected.');
+  }
+  window.location.assign(target.toString());
+}
+
+function authErrorMessage(search: string) {
+  const code = new URLSearchParams(search).get('auth_error');
+  if (!code || !Object.hasOwn(AUTH_ERROR_MESSAGES, code)) return '';
+  return AUTH_ERROR_MESSAGES[code as AuthErrorCode];
+}
+
+function SignIn() {
+  const location = useLocation();
+  const callbackError = authErrorMessage(location.search);
   const bootstrap = useQuery({ queryKey: [QUERY_KEYS.BOOTSTRAP], queryFn: ({ signal }) => api<Bootstrap>('/bootstrap', { signal }) });
-  const challenge = useQuery({
-    queryKey: ['challenge', attempt], enabled: Boolean(bootstrap.data?.googleClientId),
-    queryFn: ({ signal }) => api<{ nonce: string }>('/auth/challenge', { signal }), staleTime: Infinity, gcTime: 0,
+  const start = useMutation({
+    mutationFn: () => api<{ authorizationUrl: string }>('/auth/google/start', { method: 'POST', body: {} }),
+    onSuccess: ({ authorizationUrl }) => redirectToGoogle(authorizationUrl),
   });
-  const login = useMutation({
-    mutationFn: (credential: string) => api<Account>('/auth/google', { method: 'POST', body: { credential } }),
-    onSuccess, onError: () => setAttempt(value => value + 1),
-  });
-  return <main className="mx-auto mt-[10vh] grid w-full max-w-[480px] gap-4 px-4 py-5 md:p-8"><h1>Dblue</h1><Panel title="Sign in to your workspace">
-    {bootstrap.isPending || (challenge.isPending && bootstrap.data?.googleClientId) ? <Skeleton rows={1} /> : null}
-    {bootstrap.data && !bootstrap.data.googleClientId && <p>Workspace setup is required. Ask the administrator to complete it.</p>}
-    {bootstrap.data?.googleClientId && challenge.data && !login.isPending && <GoogleButton clientId={bootstrap.data.googleClientId} nonce={challenge.data.nonce} onCredential={credential => login.mutate(credential)} />}
-    {login.isPending && <Button pending>Signing in</Button>}
-    {login.error && <Alert>{login.error.message}</Alert>}
-    {(bootstrap.error || challenge.error) && <Alert>{(bootstrap.error ?? challenge.error)?.message}<Button variant="secondary" onClick={() => { void bootstrap.refetch(); setAttempt(value => value + 1); }}>Retry</Button></Alert>}
-  </Panel></main>;
+  return <AuthLayout brand="Dblue" title="Sign in to your workspace" description="Use the Google account invited to your workspace.">
+    {bootstrap.isPending ? <Skeleton rows={1} /> : null}
+    {bootstrap.data && !bootstrap.data.googleClientId && <p className="text-text-muted">Workspace setup is required. Ask the administrator to complete it in Dblue Admin.</p>}
+    {bootstrap.data?.googleClientId && <GoogleButton pending={start.isPending} onClick={() => start.mutate()} />}
+    {(start.error || (!start.isPending && callbackError)) && <Alert>{start.error?.message ?? callbackError}</Alert>}
+    {bootstrap.error && <Alert>{bootstrap.error.message}<Button variant="secondary" onClick={() => { void bootstrap.refetch(); }}>Retry</Button></Alert>}
+  </AuthLayout>;
 }

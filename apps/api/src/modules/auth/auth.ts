@@ -1,34 +1,50 @@
-import { Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, HttpException, Injectable, Module, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, HttpException, Injectable, Module, Post, Query, Req, Res, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { OAuth2Client } from 'google-auth-library';
+import { CodeChallengeMethod, OAuth2Client } from 'google-auth-library';
 import { z } from 'zod';
 import {
+  type AuthErrorCode,
   LOCAL_SESSION_COOKIE, LOCAL_SESSION_CSRF_COOKIE, LOCAL_SIGN_IN_CHALLENGE_COOKIE,
-  SESSION_COOKIE, SESSION_CSRF_COOKIE, SIGN_IN_CHALLENGE_COOKIE, SIGN_IN_CHALLENGE_SECONDS,
+  OAUTH_CALLBACK_PATH, SESSION_COOKIE, SESSION_CSRF_COOKIE, SIGN_IN_CHALLENGE_COOKIE, SIGN_IN_CHALLENGE_SECONDS,
 } from '@dblue/constants';
 import { Database, DatabaseModule } from '../../database/database';
 import { cookies, parse } from '../../http';
 import { GOOGLE_ID, ORIGIN_LIST, SettingsService } from '../platform/settings';
 
-const CREDENTIAL = z.string().min(40).max(6000);
-const BOOTSTRAP = z.strictObject({
-  credential: CREDENTIAL, setupToken: z.string().min(32).max(256), clientId: GOOGLE_ID, origins: ORIGIN_LIST,
+const SETUP_START = z.strictObject({
+  setupToken: z.string().min(32).max(256),
+  clientId: GOOGLE_ID,
+  origins: ORIGIN_LIST,
 });
-const LOGIN = z.strictObject({ credential: CREDENTIAL });
+const EMPTY_BODY = z.strictObject({});
 
 export type Account = { id: string; email: string; display_name: string; is_admin: boolean };
 type SessionRow = Account & { csrf_digest: string };
+type OAuthAttemptRow = {
+  state_digest: string;
+  browser_digest: string;
+  nonce_digest: string;
+  code_verifier: string;
+  mode: 'login' | 'setup';
+  app_origin: string;
+  redirect_uri: string;
+  client_id: string;
+  setup_origins: string[] | null;
+  setup_token_digest: string | null;
+};
+
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const equal = (left: string, right: string) => timingSafeEqual(Buffer.from(digest(left)), Buffer.from(digest(right)));
+const digestEqual = (raw: string, expectedDigest: string) =>
+  expectedDigest.length === 64 && timingSafeEqual(Buffer.from(digest(raw)), Buffer.from(expectedDigest));
 const token = () => randomBytes(32).toString('base64url');
+const pkceChallenge = (verifier: string) => createHash('sha256').update(verifier).digest('base64url');
 export const publicAccount = (account: Account) => ({ id: account.id, email: account.email, name: account.display_name, admin: account.is_admin });
 
 @Injectable()
 export class AuthService {
-  private readonly google = new OAuth2Client();
-
   constructor(private readonly db: Database, private readonly settings: SettingsService) {}
 
   private secure(request: Request) {
@@ -43,6 +59,12 @@ export class AuthService {
 
   private options(request: Request) {
     return { secure: this.secure(request), sameSite: 'lax' as const, path: '/' };
+  }
+
+  private oauthSecret() {
+    const secret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+    if (!secret) throw new ServiceUnavailableException('Google sign-in is not configured on this server.');
+    return secret;
   }
 
   async checkRate(request: Request, action: string) {
@@ -60,72 +82,189 @@ export class AuthService {
     if (!origin || !(allowed ?? (await this.settings.read(true)).APPROVED_ORIGINS).includes(origin)) {
       throw new ForbiddenException('This browser origin is not approved.');
     }
+    return origin;
   }
 
-  challenge(request: Request, response: Response) {
+  private async beginAttempt(
+    request: Request,
+    response: Response,
+    params: {
+      mode: 'login' | 'setup';
+      appOrigin: string;
+      clientId: string;
+      setupOrigins: string[] | null;
+      setupTokenDigest: string | null;
+    },
+  ) {
+    const state = token();
     const nonce = token();
-    response.cookie(this.cookieNames(request).challenge, nonce, { ...this.options(request), httpOnly: true, maxAge: SIGN_IN_CHALLENGE_SECONDS * 1000 });
-    return { nonce };
+    const browserBinding = token();
+    const codeVerifier = token();
+    const redirectUri = params.appOrigin + OAUTH_CALLBACK_PATH;
+
+    await this.db.query('DELETE FROM platform.oauth_attempts WHERE expires_at <= now()');
+    await this.db.query(
+      `INSERT INTO platform.oauth_attempts(
+         state_digest, browser_digest, nonce_digest, code_verifier,
+         mode, app_origin, redirect_uri, client_id, setup_origins, setup_token_digest, expires_at
+       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now()+$11::int*interval '1 second')`,
+      [
+        digest(state), digest(browserBinding), digest(nonce), codeVerifier,
+        params.mode, params.appOrigin, redirectUri, params.clientId,
+        params.setupOrigins ? JSON.stringify(params.setupOrigins) : null,
+        params.setupTokenDigest, SIGN_IN_CHALLENGE_SECONDS,
+      ],
+    );
+
+    response.cookie(this.cookieNames(request).challenge, browserBinding, {
+      ...this.options(request),
+      httpOnly: true,
+      maxAge: SIGN_IN_CHALLENGE_SECONDS * 1000,
+    });
+
+    const oauth = new OAuth2Client({ clientId: params.clientId, redirectUri });
+    const authorizationUrl = oauth.generateAuthUrl({
+      response_type: 'code',
+      scope: ['openid', 'email', 'profile'],
+      state,
+      nonce,
+      code_challenge: pkceChallenge(codeVerifier),
+      code_challenge_method: CodeChallengeMethod.S256,
+      prompt: 'select_account',
+    });
+    return { authorizationUrl };
   }
 
-  private async identity(request: Request, response: Response, credential: string, audience: string) {
-    const name = this.cookieNames(request).challenge;
-    const nonce = cookies(request)[name];
-    response.clearCookie(name, { ...this.options(request), httpOnly: true });
-    if (!nonce || !audience) throw new UnauthorizedException('Start Google sign-in again.');
+  async startLogin(request: Request, response: Response) {
+    const config = await this.settings.read(true);
+    const origin = await this.requireOrigin(request, config.APPROVED_ORIGINS);
+    await this.checkRate(request, 'sign-in');
+    this.oauthSecret();
+    if (!config.GOOGLE_CLIENT_ID) throw new ServiceUnavailableException('Google sign-in is not configured yet.');
+    return this.beginAttempt(request, response, {
+      mode: 'login',
+      appOrigin: origin,
+      clientId: config.GOOGLE_CLIENT_ID,
+      setupOrigins: null,
+      setupTokenDigest: null,
+    });
+  }
+
+  async startSetup(request: Request, response: Response, input: z.infer<typeof SETUP_START>) {
+    const origin = await this.requireOrigin(request, input.origins);
+    await this.checkRate(request, 'setup');
+    this.oauthSecret();
+    const configured = process.env.INITIAL_ADMIN_SETUP_TOKEN;
+    if (!configured || !equal(configured, input.setupToken)) throw new ForbiddenException('Setup authorization was rejected.');
+    const state = await this.db.query<{ completed: boolean }>('SELECT completed FROM platform.setup WHERE singleton');
+    if (state.rows[0].completed) throw new ConflictException('Setup has already been completed.');
+    return this.beginAttempt(request, response, {
+      mode: 'setup',
+      appOrigin: origin,
+      clientId: input.clientId,
+      setupOrigins: input.origins,
+      setupTokenDigest: digest(input.setupToken),
+    });
+  }
+
+  private async verifyCode(attempt: OAuthAttemptRow, code: string) {
+    const secret = this.oauthSecret();
+    const oauth = new OAuth2Client({
+      clientId: attempt.client_id,
+      clientSecret: secret,
+      redirectUri: attempt.redirect_uri,
+    });
     let payload;
     try {
-      payload = (await this.google.verifyIdToken({ idToken: credential, audience })).getPayload();
+      const { tokens } = await oauth.getToken({ code, codeVerifier: attempt.code_verifier });
+      if (!tokens.id_token) throw new Error('Missing ID token.');
+      payload = (await oauth.verifyIdToken({ idToken: tokens.id_token, audience: attempt.client_id })).getPayload();
     } catch {
       throw new UnauthorizedException('Google could not verify this sign-in.');
     }
     const tokenNonce = (payload as (typeof payload & { nonce?: string }))?.nonce;
-    if (!payload?.sub || !payload.email || !payload.email_verified || !tokenNonce || !equal(nonce, tokenNonce)) {
+    const issuerValid = payload?.iss === 'https://accounts.google.com' || payload?.iss === 'accounts.google.com';
+    if (!issuerValid || !payload?.sub || !payload.email || !payload.email_verified || !tokenNonce || !digestEqual(tokenNonce, attempt.nonce_digest)) {
       throw new UnauthorizedException('Google could not verify this sign-in.');
     }
     const email = payload.email.toLowerCase();
     return { sub: payload.sub, email, name: (payload.name ?? email).slice(0, 120), trustedEmail: email.endsWith('@gmail.com') || Boolean(payload.hd) };
   }
 
-  async setup(request: Request, response: Response, input: z.infer<typeof BOOTSTRAP>) {
-    await this.requireOrigin(request, input.origins);
-    await this.checkRate(request, 'setup');
-    const configured = process.env.INITIAL_ADMIN_SETUP_TOKEN;
-    if (!configured || !equal(configured, input.setupToken)) throw new ForbiddenException('Setup authorization was rejected.');
-    const identity = await this.identity(request, response, input.credential, input.clientId);
-    const account = await this.db.transaction(async client => {
-      const state = await client.query<{ completed: boolean }>('SELECT completed FROM platform.setup WHERE singleton FOR UPDATE');
-      if (state.rows[0].completed) throw new ConflictException('Setup has already been completed.');
-      const { rows } = await client.query<Account>(
-        'INSERT INTO platform.accounts(google_sub,email,display_name,is_admin) VALUES($1,$2,$3,true) RETURNING id,email,display_name,is_admin',
-        [identity.sub, identity.email, identity.name],
-      );
-      await client.query("UPDATE platform.settings SET value=$1 WHERE key='GOOGLE_CLIENT_ID'", [JSON.stringify(input.clientId)]);
-      await client.query("UPDATE platform.settings SET value=$1 WHERE key='APPROVED_ORIGINS'", [JSON.stringify(input.origins)]);
-      await client.query('UPDATE platform.setup SET completed=true WHERE singleton');
-      await client.query("INSERT INTO platform.audit(actor_id,action,target,details) VALUES($1,'setup.complete','platform','{}')", [rows[0].id]);
-      return rows[0];
-    });
-    this.settings.invalidate();
-    return this.issue(request, response, account);
-  }
+  async callback(request: Request, response: Response, query: { code?: unknown; state?: unknown; error?: unknown }): Promise<string> {
+    const challengeName = this.cookieNames(request).challenge;
+    const browserBinding = cookies(request)[challengeName];
+    response.clearCookie(challengeName, { ...this.options(request), httpOnly: true });
 
-  async login(request: Request, response: Response, credential: string) {
-    const config = await this.settings.read(true);
-    await this.requireOrigin(request, config.APPROVED_ORIGINS);
-    await this.checkRate(request, 'sign-in');
-    const identity = await this.identity(request, response, credential, config.GOOGLE_CLIENT_ID);
-    const account = await this.db.transaction(async client => {
-      const { rows } = await client.query<Account & { google_sub: string | null }>(
-        'SELECT id,email,display_name,is_admin,google_sub FROM platform.accounts WHERE enabled AND (google_sub=$1 OR ($3 AND google_sub IS NULL AND email=$2)) FOR UPDATE',
-        [identity.sub, identity.email, identity.trustedEmail],
-      );
-      const account = rows[0];
-      if (!account) throw new ForbiddenException('This account has not been admitted.');
-      if (account.google_sub === null) await client.query('UPDATE platform.accounts SET google_sub=$1,display_name=$2 WHERE id=$3', [identity.sub, identity.name, account.id]);
-      return { ...account, display_name: account.google_sub ? account.display_name : identity.name };
-    });
-    return this.issue(request, response, account);
+    const fail = (code: AuthErrorCode) => '/sign-in?auth_error=' + code;
+    const state = typeof query.state === 'string' && query.state.length >= 20 && query.state.length <= 200 ? query.state : null;
+    if (!state) return fail('invalid_state');
+
+    const { rows } = await this.db.query<OAuthAttemptRow>(
+      `DELETE FROM platform.oauth_attempts
+       WHERE state_digest=$1 AND expires_at > now()
+       RETURNING state_digest, browser_digest, nonce_digest, code_verifier,
+         mode, app_origin, redirect_uri, client_id, setup_origins, setup_token_digest`,
+      [digest(state)],
+    );
+    const attempt = rows[0];
+    if (!attempt) return fail('expired');
+    if (!browserBinding || !digestEqual(browserBinding, attempt.browser_digest)) return fail('invalid_state');
+    if (typeof query.error === 'string') return fail(query.error === 'access_denied' ? 'cancelled' : 'verification_failed');
+    const code = typeof query.code === 'string' && query.code.length >= 1 && query.code.length <= 2048 ? query.code : null;
+    if (!code) return fail('missing_code');
+
+    try {
+      await this.checkRate(request, attempt.mode === 'setup' ? 'setup' : 'sign-in');
+      const config = await this.settings.read(true);
+      const allowedOrigins = attempt.mode === 'setup' ? (attempt.setup_origins ?? []) : config.APPROVED_ORIGINS;
+      if (!allowedOrigins.includes(attempt.app_origin)) return fail('origin_denied');
+      if (attempt.redirect_uri !== attempt.app_origin + OAUTH_CALLBACK_PATH) return fail('origin_denied');
+
+      const identity = await this.verifyCode(attempt, code);
+      if (attempt.mode === 'setup') {
+        const configured = process.env.INITIAL_ADMIN_SETUP_TOKEN;
+        if (!configured || !attempt.setup_token_digest || !digestEqual(configured, attempt.setup_token_digest)) {
+          return fail('setup_denied');
+        }
+        const account = await this.db.transaction(async client => {
+          const setupState = await client.query<{ completed: boolean }>('SELECT completed FROM platform.setup WHERE singleton FOR UPDATE');
+          if (setupState.rows[0].completed) throw new ConflictException('Setup has already been completed.');
+          const created = await client.query<Account>(
+            'INSERT INTO platform.accounts(google_sub,email,display_name,is_admin) VALUES($1,$2,$3,true) RETURNING id,email,display_name,is_admin',
+            [identity.sub, identity.email, identity.name],
+          );
+          await client.query("UPDATE platform.settings SET value=$1 WHERE key='GOOGLE_CLIENT_ID'", [JSON.stringify(attempt.client_id)]);
+          await client.query("UPDATE platform.settings SET value=$1 WHERE key='APPROVED_ORIGINS'", [JSON.stringify(allowedOrigins)]);
+          await client.query('UPDATE platform.setup SET completed=true WHERE singleton');
+          await client.query("INSERT INTO platform.audit(actor_id,action,target,details) VALUES($1,'setup.complete','platform','{}')", [created.rows[0].id]);
+          return created.rows[0];
+        });
+        this.settings.invalidate();
+        await this.issue(request, response, account);
+        return '/manage/settings';
+      }
+
+      const account = await this.db.transaction(async client => {
+        const found = await client.query<Account & { google_sub: string | null }>(
+          'SELECT id,email,display_name,is_admin,google_sub FROM platform.accounts WHERE enabled AND (google_sub=$1 OR ($3 AND google_sub IS NULL AND email=$2)) FOR UPDATE',
+          [identity.sub, identity.email, identity.trustedEmail],
+        );
+        const row = found.rows[0];
+        if (!row) throw new ForbiddenException('This account has not been admitted.');
+        if (row.google_sub === null) {
+          await client.query('UPDATE platform.accounts SET google_sub=$1,display_name=$2 WHERE id=$3', [identity.sub, identity.name, row.id]);
+        }
+        return { ...row, display_name: row.google_sub ? row.display_name : identity.name };
+      });
+      await this.issue(request, response, account);
+      return '/';
+    } catch (error) {
+      if (error instanceof ConflictException) return fail('setup_complete');
+      if (error instanceof ForbiddenException) return fail(attempt.mode === 'setup' ? 'setup_denied' : 'not_admitted');
+      if (error instanceof UnauthorizedException) return fail('verification_failed');
+      return fail('unavailable');
+    }
   }
 
   private async issue(request: Request, response: Response, account: Account) {
@@ -184,20 +323,29 @@ export class AuthController {
     return { googleClientId: (await this.settings.read()).GOOGLE_CLIENT_ID, setupAvailable: !status.rows[0].completed };
   }
 
-  @Get('auth/challenge')
-  challenge(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
-    return this.auth.challenge(request, response);
-  }
-
-  @Post('setup/complete')
-  setup(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
-    return this.auth.setup(request, response, parse(BOOTSTRAP, body));
-  }
-
-  @Post('auth/google')
+  @Post('setup/start')
   @HttpCode(200)
-  login(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
-    return this.auth.login(request, response, parse(LOGIN, body).credential);
+  startSetup(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
+    return this.auth.startSetup(request, response, parse(SETUP_START, body));
+  }
+
+  @Post('auth/google/start')
+  @HttpCode(200)
+  startLogin(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Body() body: unknown) {
+    parse(EMPTY_BODY, body ?? {});
+    return this.auth.startLogin(request, response);
+  }
+
+  @Get('auth/google/callback')
+  async callback(
+    @Req() request: Request,
+    @Res() response: Response,
+    @Query('code') code: unknown,
+    @Query('state') state: unknown,
+    @Query('error') error: unknown,
+  ) {
+    const target = await this.auth.callback(request, response, { code, state, error });
+    response.redirect(303, target);
   }
 
   @Get('me')

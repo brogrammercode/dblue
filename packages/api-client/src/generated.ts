@@ -21,48 +21,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/challenge": {
+    "/api/v1/setup/start": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["AuthController_challenge"];
+        get?: never;
+        put?: never;
+        post: operations["AuthController_startSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_startLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AuthController_callback"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/setup/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["AuthController_setup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/google": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["AuthController_login"];
         delete?: never;
         options?: never;
         head?: never;
@@ -412,14 +412,22 @@ export interface operations {
             };
         };
     };
-    AuthController_challenge: {
+    AuthController_startSetup: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    setupToken: string;
+                    clientId: string;
+                    origins: string[];
+                };
+            };
+        };
         responses: {
             /** @description Successful response */
             200: {
@@ -428,7 +436,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        nonce: string;
+                        authorizationUrl: string;
                     };
                 };
             };
@@ -443,7 +451,7 @@ export interface operations {
             };
         };
     };
-    AuthController_setup: {
+    AuthController_startLogin: {
         parameters: {
             query?: never;
             header?: never;
@@ -452,22 +460,19 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    credential: string;
-                    setupToken: string;
-                    clientId: string;
-                    origins: string[];
-                };
+                "application/json": Record<string, never>;
             };
         };
         responses: {
             /** @description Successful response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Account"];
+                    "application/json": {
+                        authorizationUrl: string;
+                    };
                 };
             };
             /** @description Request failed */
@@ -481,29 +486,25 @@ export interface operations {
             };
         };
     };
-    AuthController_login: {
+    AuthController_callback: {
         parameters: {
-            query?: never;
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    credential: string;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Successful response */
-            200: {
+            /** @description Redirect */
+            303: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["Account"];
-                };
+                content?: never;
             };
             /** @description Request failed */
             default: {

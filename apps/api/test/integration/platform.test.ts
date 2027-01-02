@@ -134,41 +134,105 @@ describe('platform over HTTP and PostgreSQL', () => {
     }
   });
 
-  it('binds first-admin setup to the browser challenge and allows it only once', async () => {
-    const original = process.env.INITIAL_ADMIN_SETUP_TOKEN;
-    const localSecret = randomBytes(32).toString('hex');
-    process.env.INITIAL_ADMIN_SETUP_TOKEN = localSecret;
+  it('binds server-side Google OIDC setup and login to the browser cookie and allows setup only once', async () => {
+    const originalSetupSecret = process.env.INITIAL_ADMIN_SETUP_TOKEN;
+    const originalClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const localSetupSecret = randomBytes(32).toString('hex');
+    const localClientSecret = 'synthetic-client-secret-' + randomBytes(12).toString('hex');
+    process.env.INITIAL_ADMIN_SETUP_TOKEN = localSetupSecret;
     const clientId = 'synthetic-browser.apps.googleusercontent.com';
     const google = compiled('google-auth-library') as typeof import('google-auth-library');
-    let nonce = '';
-    const tag = randomBytes(10).toString('hex');
-    const verify = async () => {
-      const payload = {
-        iss: 'https://accounts.google.com', aud: clientId, sub: tag, iat: 0, exp: 0,
-        email: tag + '@gmail.com', email_verified: true, nonce,
-      };
-      return new google.LoginTicket('', payload);
-    };
-    const mock = vi.spyOn(google.OAuth2Client.prototype, 'verifyIdToken').mockImplementation(verify as typeof google.OAuth2Client.prototype.verifyIdToken);
+    let nextNonce = '';
+    let nextSub = randomBytes(10).toString('hex');
+    let nextEmail = nextSub + '@gmail.com';
+    const tokenMock = vi.spyOn(google.OAuth2Client.prototype, 'getToken').mockImplementation(
+      (async () => ({ tokens: { id_token: 'synthetic-id-token' }, res: null })) as unknown as typeof google.OAuth2Client.prototype.getToken,
+    );
+    const verifyMock = vi.spyOn(google.OAuth2Client.prototype, 'verifyIdToken').mockImplementation(
+      (async () => new google.LoginTicket('', {
+        iss: 'https://accounts.google.com', aud: clientId, sub: nextSub, iat: 0, exp: 0,
+        email: nextEmail, email_verified: true, nonce: nextNonce,
+      })) as typeof google.OAuth2Client.prototype.verifyIdToken,
+    );
     const originalSettings = await db.query<{ key: string; value: unknown }>("SELECT key,value FROM platform.settings WHERE key IN ('GOOGLE_CLIENT_ID','APPROVED_ORIGINS')");
     const originalSetup = await db.query<{ completed: boolean }>('SELECT completed FROM platform.setup WHERE singleton');
     await db.query('UPDATE platform.setup SET completed=false WHERE singleton');
+    await db.query('DELETE FROM platform.oauth_attempts');
     const browser = request.agent(app.getHttpServer());
-    const body = { setupToken: localSecret, clientId, origins: [ORIGIN], credential: 'synthetic-google-credential'.repeat(2) };
+    const otherBrowser = request.agent(app.getHttpServer());
+    const setupBody = { setupToken: localSetupSecret, clientId, origins: [ORIGIN] };
     try {
-      await browser.post('/api/v1/setup/complete').set('Origin', ORIGIN).send(body).expect(401);
-      nonce = (await browser.get('/api/v1/auth/challenge').expect(200)).body.nonce;
-      const setup = await browser.post('/api/v1/setup/complete').set('Origin', ORIGIN).send(body).expect(201);
-      expect(setup.body.admin).toBe(true);
+      delete process.env.GOOGLE_CLIENT_SECRET;
+      await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(503);
+      process.env.GOOGLE_CLIENT_SECRET = localClientSecret;
+
+      await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send({ ...setupBody, setupToken: 'wrong-secret'.repeat(4) }).expect(403);
+      await browser.post('/api/v1/setup/start').set('Origin', 'https://unapproved.example').send(setupBody).expect(403);
+
+      // Cancelled attempt is consumed and cannot be replayed.
+      const cancelStart = await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(200);
+      const cancelUrl = new URL(cancelStart.body.authorizationUrl);
+      expect(cancelUrl.origin).toBe('https://accounts.google.com');
+      expect(cancelUrl.searchParams.get('code_challenge_method')).toBe('S256');
+      expect(cancelUrl.searchParams.get('redirect_uri')).toBe(ORIGIN + '/api/v1/auth/google/callback');
+      const cancelState = cancelUrl.searchParams.get('state')!;
+      const cancelCb = await browser.get('/api/v1/auth/google/callback').query({ state: cancelState, error: 'access_denied' }).expect(303);
+      expect(cancelCb.headers.location).toBe('/sign-in?auth_error=cancelled');
+      const replayCb = await browser.get('/api/v1/auth/google/callback').query({ state: cancelState, code: 'abc' }).expect(303);
+      expect(replayCb.headers.location).toBe('/sign-in?auth_error=expired');
+
+      // Wrong browser cookie rejects callback and consumes state.
+      const mismatchStart = await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(200);
+      const mismatchState = new URL(mismatchStart.body.authorizationUrl).searchParams.get('state')!;
+      const mismatchCb = await otherBrowser.get('/api/v1/auth/google/callback').query({ state: mismatchState, code: 'abc' }).expect(303);
+      expect(mismatchCb.headers.location).toBe('/sign-in?auth_error=invalid_state');
+
+      // Valid setup completes atomically and issues session.
+      const setupStart = await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(200);
+      const setupUrl = new URL(setupStart.body.authorizationUrl);
+      nextNonce = setupUrl.searchParams.get('nonce')!;
+      const setupCb = await browser.get('/api/v1/auth/google/callback').query({ state: setupUrl.searchParams.get('state')!, code: 'valid-code' }).expect(303);
+      expect(setupCb.headers.location).toBe('/manage/settings');
       const session = await browser.get('/api/v1/me').expect(200);
-      expect(session.body.id).toBe(setup.body.id);
-      nonce = (await browser.get('/api/v1/auth/challenge').expect(200)).body.nonce;
-      await browser.post('/api/v1/setup/complete').set('Origin', ORIGIN).send(body).expect(409);
-      expect(mock).toHaveBeenCalledWith({ idToken: body.credential, audience: clientId });
+      expect(session.body.admin).toBe(true);
+      expect(tokenMock).toHaveBeenCalled();
+      expect(verifyMock).toHaveBeenCalledWith({ idToken: 'synthetic-id-token', audience: clientId });
+
+      // Setup can only run once.
+      await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(409);
+
+      // Login rejects unadmitted accounts.
+      const unadmittedStart = await otherBrowser.post('/api/v1/auth/google/start').set('Origin', ORIGIN).send({}).expect(200);
+      const unadmittedUrl = new URL(unadmittedStart.body.authorizationUrl);
+      nextNonce = unadmittedUrl.searchParams.get('nonce')!;
+      nextSub = randomBytes(10).toString('hex');
+      nextEmail = nextSub + '@gmail.com';
+      const unadmittedCb = await otherBrowser.get('/api/v1/auth/google/callback').query({ state: unadmittedUrl.searchParams.get('state')!, code: 'unadmitted-code' }).expect(303);
+      expect(unadmittedCb.headers.location).toBe('/sign-in?auth_error=not_admitted');
+
+      // Login succeeds for admitted trusted account and redirects to workspace root.
+      const invitedEmail = 'invited-' + randomBytes(8).toString('hex') + '@gmail.com';
+      const invited = await db.query<{ id: string }>(
+        'INSERT INTO platform.accounts(email,display_name,is_admin) VALUES($1,$2,false) RETURNING id',
+        [invitedEmail, 'Invited Member'],
+      );
+      nextEmail = invitedEmail;
+      nextSub = 'sub-' + invited.rows[0].id;
+      const loginStart = await otherBrowser.post('/api/v1/auth/google/start').set('Origin', ORIGIN).send({}).expect(200);
+      const loginUrl = new URL(loginStart.body.authorizationUrl);
+      nextNonce = loginUrl.searchParams.get('nonce')!;
+      const loginCb = await otherBrowser.get('/api/v1/auth/google/callback').query({ state: loginUrl.searchParams.get('state')!, code: 'login-code' }).expect(303);
+      expect(loginCb.headers.location).toBe('/');
+      const memberSession = await otherBrowser.get('/api/v1/me').expect(200);
+      expect(memberSession.body.id).toBe(invited.rows[0].id);
     } finally {
-      mock.mockRestore();
-      if (original === undefined) delete process.env.INITIAL_ADMIN_SETUP_TOKEN;
-      else process.env.INITIAL_ADMIN_SETUP_TOKEN = original;
+      tokenMock.mockRestore();
+      verifyMock.mockRestore();
+      if (originalSetupSecret === undefined) delete process.env.INITIAL_ADMIN_SETUP_TOKEN;
+      else process.env.INITIAL_ADMIN_SETUP_TOKEN = originalSetupSecret;
+      if (originalClientSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
+      else process.env.GOOGLE_CLIENT_SECRET = originalClientSecret;
+      await db.query('DELETE FROM platform.oauth_attempts');
       await db.query('UPDATE platform.setup SET completed=$1 WHERE singleton', [originalSetup.rows[0].completed]);
       for (const row of originalSettings.rows) await db.query('UPDATE platform.settings SET value=$1 WHERE key=$2', [JSON.stringify(row.value), row.key]);
     }
