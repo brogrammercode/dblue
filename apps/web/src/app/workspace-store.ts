@@ -1,15 +1,31 @@
+import type { ReactNode } from 'react';
 import { create } from 'zustand';
 
-type Tab = { id: string; name: string };
-interface WorkspaceStore {
-  tabs: Tab[];
-  open: (tab: Tab) => void;
-  close: (id: string) => void;
+interface WorkspaceSlots {
+  headerTitle: string | null;
+  sidebar: ReactNode | null;
+  subHeader: ReactNode | null;
+  inspector: ReactNode | null;
+  inspectorLabel: string;
+  onCloseInspector: (() => void) | null;
+  setSlots: (next: Partial<Omit<WorkspaceSlots, 'setSlots' | 'clear'>>) => void;
   clear: () => void;
 }
-export const useWorkspace = create<WorkspaceStore>((set) => ({
-  tabs: [],
-  open: tab => set(state => ({ tabs: state.tabs.some(item => item.id === tab.id) ? state.tabs.map(item => item.id === tab.id ? tab : item) : [...state.tabs, tab] })),
-  close: id => set(state => ({ tabs: state.tabs.filter(tab => tab.id !== id) })),
-  clear: () => set({ tabs: [] }),
+
+export const useWorkspace = create<WorkspaceSlots>(set => ({
+  headerTitle: null,
+  sidebar: null,
+  subHeader: null,
+  inspector: null,
+  inspectorLabel: 'Details',
+  onCloseInspector: null,
+  setSlots: next => set(state => ({ ...state, ...next })),
+  clear: () => set({
+    headerTitle: null,
+    sidebar: null,
+    subHeader: null,
+    inspector: null,
+    inspectorLabel: 'Details',
+    onCloseInspector: null,
+  }),
 }));

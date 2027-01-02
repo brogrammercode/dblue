@@ -35,6 +35,7 @@ export const QUERY_KEYS = {
   MEMBERS: 'members',
   SETTINGS: 'settings',
   SECRETS: 'secrets',
+  ACCOUNTS: 'accounts',
   AUDIT: 'audit',
 } as const;
 export const SETTING_KEYS = {

@@ -204,7 +204,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["PlatformController_accounts"];
         put?: never;
         post: operations["PlatformController_invite"];
         delete?: never;
@@ -334,6 +334,14 @@ export interface components {
             email: string;
             name: string;
             admin: boolean;
+        };
+        AdminAccount: {
+            id: string;
+            email: string;
+            name: string;
+            admin: boolean;
+            enabled: boolean;
+            linked: boolean;
         };
         Bootstrap: {
             googleClientId: string | null;
@@ -806,6 +814,35 @@ export interface operations {
                         configured: boolean;
                         revision: number;
                     };
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    PlatformController_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"][];
                 };
             };
             /** @description Request failed */
