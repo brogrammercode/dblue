@@ -1,33 +1,50 @@
-@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/inter";
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Instrument Sans Variable", system-ui, "Segoe UI", sans-serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  --color-canvas: #f5f8fc;
-  --color-surface: #fff;
-  --color-rail: #e7eff8;
-  --color-muted: #eef3f9;
-  --color-hover: #e9f1f9;
-  --color-pressed: #dce8f5;
-  --color-selected: #d9f0eb;
-  --color-text: #142438;
-  --color-text-secondary: #3d5168;
-  --color-text-muted: #54677d;
-  --color-border: #d4dfea;
-  --color-border-strong: #7b8ea4;
-  --color-primary: #08665d;
-  --color-primary-hover: #07534c;
-  --color-primary-pressed: #063f3b;
+
+  /* Neutral light monochrome surfaces */
+  --color-canvas: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-rail: #f4f5f7;
+  --color-muted: #f8f8f8;
+  --color-hover: #f2f3f5;
+  --color-pressed: #e8eaed;
+  --color-selected: #eceef1;
+
+  /* Neutral text hierarchy */
+  --color-text: #111113;
+  --color-text-secondary: #52525b;
+  --color-text-muted: #5e6470;
+  --color-placeholder: #a1a1aa;
+
+  /* Borders and dividers */
+  --color-border: #eaecee;
+  --color-border-strong: #d4d4d8;
+  --color-input-border: #e6e6e6;
+
+  /* Primary interactive tones */
+  --color-primary: #18181b;
+  --color-primary-hover: #27272a;
+  --color-primary-pressed: #09090b;
   --color-focus: #275bb5;
+
+  /* Semantic feedback */
   --color-danger-bg: #fce8e7;
   --color-danger-fg: #9a2925;
-  --color-skeleton: #e2ebf5;
-  --color-auth-canvas: #f2f6fa;
-  --color-auth-glow: #e4f2ee;
-  --color-auth-grid: #496a8820;
+  --color-skeleton: #e9ebee;
+
+  /* Auth reference tokens */
+  --color-auth-canvas: #f4f5f7;
+  --color-auth-grid: #e3e5e9;
+  --color-auth-footer: #f8f8f8;
+  --color-auth-footer-border: #eeeeee;
+
+  /* Button reference tokens */
   --color-btn-primary-top: #32353f;
   --color-btn-primary-mid: #23262f;
   --color-btn-primary-bottom: #11141c;
@@ -59,16 +76,16 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--foreground);
   --color-muted-foreground: var(--color-text-muted);
-  --color-input: var(--color-border-strong);
+  --color-input: var(--color-input-border);
   --color-ring: var(--color-focus);
   --color-destructive: var(--color-danger-fg);
 }
 
 @layer base {
-  body { @apply m-0 bg-canvas font-sans text-[15px]/[23px] text-text; }
-  h1 { @apply text-[32px]/[38px] font-bold tracking-[-0.03em]; }
-  h2 { @apply text-lg/6 font-[650] tracking-[-0.012em]; }
-  h3 { @apply font-[650]; }
-  a { @apply text-primary; }
+  body { @apply m-0 bg-canvas font-sans text-[14px]/[21px] text-text antialiased; }
+  h1 { @apply text-[28px]/[34px] font-semibold tracking-[-0.025em]; }
+  h2 { @apply text-[18px]/[24px] font-semibold tracking-[-0.015em]; }
+  h3 { @apply font-semibold; }
+  a { @apply text-text underline-offset-2; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-focus; }
 }

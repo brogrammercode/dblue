@@ -104,7 +104,12 @@ function SignIn() {
     mutationFn: () => api<{ authorizationUrl: string }>('/auth/google/start', { method: 'POST', body: {} }),
     onSuccess: ({ authorizationUrl }) => redirectToGoogle(authorizationUrl),
   });
-  return <AuthLayout brand="Dblue" title="Sign in to your workspace" description="Use the Google account invited to your workspace.">
+  return <AuthLayout
+    brand="Dblue"
+    title="Sign in to your workspace"
+    description="Use the Google account invited to your workspace."
+    footer={<span>Invite-only workspace. Ask your admin for access.</span>}
+  >
     {bootstrap.isPending ? <Skeleton rows={1} /> : null}
     {bootstrap.data && !bootstrap.data.googleClientId && <p className="text-text-muted">Workspace setup is required. Ask the administrator to complete it in Dblue Admin.</p>}
     {bootstrap.data?.googleClientId && <GoogleButton pending={start.isPending} onClick={() => start.mutate()} />}

@@ -165,6 +165,38 @@ export interface paths {
         patch: operations["PlatformController_update"];
         trace?: never;
     };
+    "/api/v1/admin/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformController_getSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/secrets/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["PlatformController_updateSecret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/accounts": {
         parameters: {
             query?: never;
@@ -352,6 +384,13 @@ export interface components {
             value: unknown;
             revision: number;
         };
+        SecretMeta: {
+            key: string;
+            category: string;
+            label: string;
+            configured: boolean;
+            revision: number;
+        };
         Audit: {
             id: string;
             at: string;
@@ -361,6 +400,8 @@ export interface components {
             details: {
                 previous?: unknown;
                 value?: unknown;
+                configured?: boolean;
+                revision?: number;
             };
         };
         Problem: {
@@ -424,6 +465,7 @@ export interface operations {
                 "application/json": {
                     setupToken: string;
                     clientId: string;
+                    clientSecret: string;
                     origins: string[];
                 };
             };
@@ -691,6 +733,77 @@ export interface operations {
                     "application/json": {
                         key: string;
                         value: unknown;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    PlatformController_getSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretMeta"][];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    PlatformController_updateSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    value: string;
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key: string;
+                        configured: boolean;
                         revision: number;
                     };
                 };

@@ -10,6 +10,7 @@ export type Tracker = Schema['Tracker'];
 export type Heatmap = Schema['Heatmap'];
 export type Member = Schema['Member'];
 export type Setting = Schema['Setting'];
+export type SecretMeta = Schema['SecretMeta'];
 export type Audit = Schema['Audit'];
 export type Page<T> = { items: T[]; nextCursor: string | null };
 

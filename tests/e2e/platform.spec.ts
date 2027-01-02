@@ -24,6 +24,7 @@ test.afterAll(async () => await database?.end());
 
 test('shared auth uses one Admin route, exact button styles, and server OIDC redirects', async ({ page }) => {
   const clientId = 'synthetic-web-client.apps.googleusercontent.com';
+  const clientSecret = 'synthetic-client-secret-value';
   const setupToken = 'test-only-setup-token-that-is-long-enough';
   const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?state=synthetic-state';
   let workspaceConfigured = false;
@@ -56,7 +57,7 @@ test('shared auth uses one Admin route, exact button styles, and server OIDC red
     const layout = page.locator('main[data-auth-layout]');
     await expect(layout.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await expect(layout.getByRole('heading', { level: 1, name: heading })).toHaveCSS('font-size', '18px');
-    await expect(layout).toHaveCSS('background-color', 'rgb(242, 246, 250)');
+    await expect(layout).toHaveCSS('background-color', 'rgb(244, 245, 247)');
     if (setup) {
       expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
       const submit = page.getByRole('button', { name: 'Continue to Google' });
@@ -67,14 +68,21 @@ test('shared auth uses one Admin route, exact button styles, and server OIDC red
       await expect(submit).toHaveCSS('color', 'rgb(255, 255, 255)');
       await expect(submit).toHaveCSS('border-top-color', 'rgb(14, 16, 23)');
       await expect(submit).toHaveCSS('background-image', /linear-gradient/);
+      const secretInput = page.getByLabel('One-time setup secret');
+      await expect(secretInput).toHaveAttribute('type', 'password');
+      await page.getByRole('button', { name: 'Show password' }).last().click();
+      await expect(secretInput).toHaveAttribute('type', 'text');
+      await page.getByRole('button', { name: 'Hide password' }).click();
+      await expect(secretInput).toHaveAttribute('type', 'password');
       const field = page.getByLabel('Google client ID');
       await field.press('Tab');
-      await expect(page.getByLabel('Allowed origins, separated by commas')).toBeFocused();
+      await expect(page.getByLabel('Google client secret')).toBeFocused();
       await page.getByLabel('Google client ID').fill(clientId);
+      await page.getByLabel('Google client secret').fill(clientSecret);
       await page.getByLabel('Allowed origins, separated by commas').fill(ADMIN + ', ' + WEB);
       await page.getByLabel('One-time setup secret').fill(setupToken);
       const [request] = await Promise.all([page.waitForRequest(origin + '/api/v1/setup/start'), submit.click()]);
-      expect(request.postDataJSON()).toMatchObject({ clientId, origins: [ADMIN, WEB], setupToken });
+      expect(request.postDataJSON()).toMatchObject({ clientId, clientSecret, origins: [ADMIN, WEB], setupToken });
       await expect(page).toHaveURL(authUrl);
     } else {
       await expect(page.getByRole('alert')).toContainText('Google sign-in was cancelled.');
@@ -87,7 +95,12 @@ test('shared auth uses one Admin route, exact button styles, and server OIDC red
       await expect(button).toHaveCSS('border-top-color', 'rgb(230, 230, 230)');
       await expect(button).toHaveCSS('font-weight', '500');
       await expect(button.locator('svg')).toBeVisible();
-      expect(await button.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(await button.evaluate(el => Math.round(el.parentElement?.getBoundingClientRect().width ?? 0)));
+      expect(await button.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(await button.evaluate(el => {
+        const parent = el.parentElement;
+        if (!parent) return 0;
+        const style = getComputedStyle(parent);
+        return Math.round(parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+      }));
       expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
       if (origin === WEB) {
         expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
@@ -191,6 +204,7 @@ test('admin can save and restore a setting while an ordinary member is denied', 
     await expect(ordinary.page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
     await admin.page.goto(ADMIN + '/manage/settings');
     await expect(admin.page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+    await expect(admin.page.getByRole('heading', { name: 'Provider credentials' })).toBeVisible();
     const setting = admin.page.getByLabel('Parallel requests');
     await expect(setting).toBeVisible();
     expect((await new AxeBuilder({ page: admin.page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);

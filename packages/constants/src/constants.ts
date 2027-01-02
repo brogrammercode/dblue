@@ -34,6 +34,7 @@ export const QUERY_KEYS = {
   HEATMAP: 'heatmap',
   MEMBERS: 'members',
   SETTINGS: 'settings',
+  SECRETS: 'secrets',
   AUDIT: 'audit',
 } as const;
 export const SETTING_KEYS = {
@@ -50,4 +51,8 @@ export const SETTING_KEYS = {
   AUTH_RATE_LIMIT: 'AUTH_RATE_LIMIT',
   SESSION_IDLE_MINUTES: 'SESSION_IDLE_MINUTES',
   SESSION_MAX_HOURS: 'SESSION_MAX_HOURS',
+} as const;
+export const SECRET_KEYS = {
+  GOOGLE_CLIENT_SECRET: 'GOOGLE_CLIENT_SECRET',
+  INITIAL_ADMIN_SETUP_TOKEN: 'INITIAL_ADMIN_SETUP_TOKEN',
 } as const;

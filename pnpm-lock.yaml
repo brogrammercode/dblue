@@ -214,6 +214,9 @@ importers:
       '@fontsource-variable/instrument-sans':
         specifier: ^5.2.0
         version: 5.3.1
+      '@fontsource-variable/inter':
+        specifier: ^6.0.2
+        version: 6.0.2
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.0
         version: 5.3.2
@@ -577,6 +580,9 @@ packages:
 
   '@fontsource-variable/instrument-sans@5.3.1':
     resolution: {integrity: sha512-wzGCv+XcXpLmEGHols6perKNHgP9yzf4Qvrr2Q7z10wb2SxAHmYJDsVzXSGhBrabKMalfFHBC0zOIL6MiGkK9A==}
+
+  '@fontsource-variable/inter@6.0.2':
+    resolution: {integrity: sha512-uAlj+iKhhJb1UCISBoaEvsUrZXHK/ku2MP63EB9jTkODXic6Huob0PSAkXhWLuGEN7Ug5lpjDtGF/T56ku3tNA==}
 
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
@@ -3686,6 +3692,8 @@ snapshots:
       levn: 0.4.1
 
   '@fontsource-variable/instrument-sans@5.3.1': {}
+
+  '@fontsource-variable/inter@6.0.2': {}
 
   '@fontsource/ibm-plex-mono@5.3.2': {}
 

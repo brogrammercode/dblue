@@ -134,12 +134,49 @@ describe('platform over HTTP and PostgreSQL', () => {
     }
   });
 
-  it('binds server-side Google OIDC setup and login to the browser cookie and allows setup only once', async () => {
-    const originalSetupSecret = process.env.INITIAL_ADMIN_SETUP_TOKEN;
-    const originalClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  it('stores provider credentials in write-only platform.secrets with redacted audit logs', async () => {
+    const secretValue = 'synthetic-provider-secret-' + randomBytes(12).toString('hex');
+    const original = await db.query<{ key: string; value: string; revision: number }>(
+      "SELECT key, value, revision FROM platform.secrets WHERE key='GOOGLE_CLIENT_SECRET'",
+    );
+    try {
+      await db.query("DELETE FROM platform.secrets WHERE key='GOOGLE_CLIENT_SECRET'");
+      await as(owner, 'get', '/admin/secrets').expect(403);
+      await as(owner, 'put', '/admin/secrets/GOOGLE_CLIENT_SECRET').send({ value: secretValue, revision: 0 }).expect(403);
+      await as(admin, 'put', '/admin/secrets/GOOGLE_CLIENT_SECRET').unset('x-csrf-token').send({ value: secretValue, revision: 0 }).expect(403);
+
+      const initialList = (await as(admin, 'get', '/admin/secrets').expect(200)).body as Array<{ key: string; configured: boolean; revision: number; value?: string }>;
+      const entry = initialList.find(item => item.key === 'GOOGLE_CLIENT_SECRET')!;
+      expect(entry.configured).toBe(false);
+      expect(entry.revision).toBe(0);
+      expect(entry.value).toBeUndefined();
+
+      const saved = (await as(admin, 'put', '/admin/secrets/GOOGLE_CLIENT_SECRET').send({ value: secretValue, revision: 0 }).expect(200)).body;
+      expect(saved).toEqual({ key: 'GOOGLE_CLIENT_SECRET', configured: true, revision: 1 });
+      await as(admin, 'put', '/admin/secrets/GOOGLE_CLIENT_SECRET').send({ value: secretValue + '-stale', revision: 0 }).expect(409);
+
+      const afterList = (await as(admin, 'get', '/admin/secrets').expect(200)).body as Array<{ key: string; configured: boolean; revision: number; value?: string }>;
+      expect(afterList.find(item => item.key === 'GOOGLE_CLIENT_SECRET')).toMatchObject({ configured: true, revision: 1 });
+      expect(JSON.stringify(afterList)).not.toContain(secretValue);
+
+      const audit = (await as(admin, 'get', '/admin/audit').expect(200)).body.items as Array<{ action: string; target: string; details: unknown }>;
+      const secretAudit = audit.find(item => item.action === 'secret.update' && item.target === 'GOOGLE_CLIENT_SECRET')!;
+      expect(secretAudit).toBeTruthy();
+      expect(JSON.stringify(secretAudit.details)).not.toContain(secretValue);
+    } finally {
+      await db.query("DELETE FROM platform.secrets WHERE key='GOOGLE_CLIENT_SECRET'");
+      if (original.rows[0]) {
+        await db.query(
+          'INSERT INTO platform.secrets(key, value, revision) VALUES($1, $2, $3)',
+          [original.rows[0].key, original.rows[0].value, original.rows[0].revision],
+        );
+      }
+    }
+  });
+
+  it('binds server-side Google OIDC setup and login to the browser cookie and database secrets', async () => {
     const localSetupSecret = randomBytes(32).toString('hex');
     const localClientSecret = 'synthetic-client-secret-' + randomBytes(12).toString('hex');
-    process.env.INITIAL_ADMIN_SETUP_TOKEN = localSetupSecret;
     const clientId = 'synthetic-browser.apps.googleusercontent.com';
     const google = compiled('google-auth-library') as typeof import('google-auth-library');
     let nextNonce = '';
@@ -155,16 +192,18 @@ describe('platform over HTTP and PostgreSQL', () => {
       })) as typeof google.OAuth2Client.prototype.verifyIdToken,
     );
     const originalSettings = await db.query<{ key: string; value: unknown }>("SELECT key,value FROM platform.settings WHERE key IN ('GOOGLE_CLIENT_ID','APPROVED_ORIGINS')");
+    const originalSecrets = await db.query<{ key: string; value: string; revision: number }>('SELECT key,value,revision FROM platform.secrets');
     const originalSetup = await db.query<{ completed: boolean }>('SELECT completed FROM platform.setup WHERE singleton');
     await db.query('UPDATE platform.setup SET completed=false WHERE singleton');
     await db.query('DELETE FROM platform.oauth_attempts');
+    await db.query('DELETE FROM platform.secrets');
     const browser = request.agent(app.getHttpServer());
     const otherBrowser = request.agent(app.getHttpServer());
-    const setupBody = { setupToken: localSetupSecret, clientId, origins: [ORIGIN] };
+    const setupBody = { setupToken: localSetupSecret, clientId, clientSecret: localClientSecret, origins: [ORIGIN] };
     try {
-      delete process.env.GOOGLE_CLIENT_SECRET;
-      await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(503);
-      process.env.GOOGLE_CLIENT_SECRET = localClientSecret;
+      // Missing DB setup token rejects setup start.
+      await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(403);
+      await db.query("INSERT INTO platform.secrets(key, value, revision) VALUES('INITIAL_ADMIN_SETUP_TOKEN', $1, 1)", [localSetupSecret]);
 
       await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send({ ...setupBody, setupToken: 'wrong-secret'.repeat(4) }).expect(403);
       await browser.post('/api/v1/setup/start').set('Origin', 'https://unapproved.example').send(setupBody).expect(403);
@@ -187,7 +226,7 @@ describe('platform over HTTP and PostgreSQL', () => {
       const mismatchCb = await otherBrowser.get('/api/v1/auth/google/callback').query({ state: mismatchState, code: 'abc' }).expect(303);
       expect(mismatchCb.headers.location).toBe('/sign-in?auth_error=invalid_state');
 
-      // Valid setup completes atomically and issues session.
+      // Valid setup completes atomically, stores GOOGLE_CLIENT_SECRET in DB, and consumes INITIAL_ADMIN_SETUP_TOKEN.
       const setupStart = await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(200);
       const setupUrl = new URL(setupStart.body.authorizationUrl);
       nextNonce = setupUrl.searchParams.get('nonce')!;
@@ -198,8 +237,17 @@ describe('platform over HTTP and PostgreSQL', () => {
       expect(tokenMock).toHaveBeenCalled();
       expect(verifyMock).toHaveBeenCalledWith({ idToken: 'synthetic-id-token', audience: clientId });
 
+      const dbSecrets = (await db.query<{ key: string; value: string }>('SELECT key, value FROM platform.secrets')).rows;
+      expect(dbSecrets.find(row => row.key === 'GOOGLE_CLIENT_SECRET')?.value).toBe(localClientSecret);
+      expect(dbSecrets.find(row => row.key === 'INITIAL_ADMIN_SETUP_TOKEN')).toBeUndefined();
+
       // Setup can only run once.
-      await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(409);
+      await browser.post('/api/v1/setup/start').set('Origin', ORIGIN).send(setupBody).expect(403);
+
+      // Login fails with 503 if GOOGLE_CLIENT_SECRET is absent from DB.
+      await db.query("DELETE FROM platform.secrets WHERE key='GOOGLE_CLIENT_SECRET'");
+      await otherBrowser.post('/api/v1/auth/google/start').set('Origin', ORIGIN).send({}).expect(503);
+      await db.query("INSERT INTO platform.secrets(key, value, revision) VALUES('GOOGLE_CLIENT_SECRET', $1, 1)", [localClientSecret]);
 
       // Login rejects unadmitted accounts.
       const unadmittedStart = await otherBrowser.post('/api/v1/auth/google/start').set('Origin', ORIGIN).send({}).expect(200);
@@ -228,11 +276,11 @@ describe('platform over HTTP and PostgreSQL', () => {
     } finally {
       tokenMock.mockRestore();
       verifyMock.mockRestore();
-      if (originalSetupSecret === undefined) delete process.env.INITIAL_ADMIN_SETUP_TOKEN;
-      else process.env.INITIAL_ADMIN_SETUP_TOKEN = originalSetupSecret;
-      if (originalClientSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
-      else process.env.GOOGLE_CLIENT_SECRET = originalClientSecret;
       await db.query('DELETE FROM platform.oauth_attempts');
+      await db.query('DELETE FROM platform.secrets');
+      for (const row of originalSecrets.rows) {
+        await db.query('INSERT INTO platform.secrets(key, value, revision) VALUES($1, $2, $3)', [row.key, row.value, row.revision]);
+      }
       await db.query('UPDATE platform.setup SET completed=$1 WHERE singleton', [originalSetup.rows[0].completed]);
       for (const row of originalSettings.rows) await db.query('UPDATE platform.settings SET value=$1 WHERE key=$2', [JSON.stringify(row.value), row.key]);
     }

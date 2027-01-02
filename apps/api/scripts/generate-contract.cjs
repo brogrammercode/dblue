@@ -21,14 +21,15 @@ const schemas = {
   Heatmap: obj({ today: text, start: text, timeZone: text, days: arr(text), completed: integer, current: integer, longest: integer }),
   Member: obj({ id: text, name: text, email: text }),
   Setting: obj({ key: text, category: text, label: text, value: {}, revision: integer }),
-  Audit: obj({ id: text, at: text, actor: text, action: text, target: text, details: obj({ previous: {}, value: {} }, []) }),
+  SecretMeta: obj({ key: text, category: text, label: text, configured: boolean, revision: integer }),
+  Audit: obj({ id: text, at: text, actor: text, action: text, target: text, details: obj({ previous: {}, value: {}, configured: boolean, revision: integer }, []) }),
   Problem: obj({ type: text, title: text, status: integer, detail: text, requestId: text, errors: arr(obj({ field: text, message: text })) }, ['type','title','status','detail']),
 };
 const json = (schema) => ({ 'application/json': { schema } });
 const definitions = [
   ['get','/health',200,obj({ status: text, service: text, version: integer }),null,true],
   ['get','/bootstrap',200,ref('Bootstrap'),null,true],
-  ['post','/setup/start',200,obj({ authorizationUrl: text }),obj({ setupToken: text, clientId: text, origins: arr(text) }),true],
+  ['post','/setup/start',200,obj({ authorizationUrl: text }),obj({ setupToken: text, clientId: text, clientSecret: text, origins: arr(text) }),true],
   ['post','/auth/google/start',200,obj({ authorizationUrl: text }),obj({}),true],
   ['get','/auth/google/callback',303,null,null,true],
   ['get','/me',200,ref('Account')],
@@ -36,6 +37,8 @@ const definitions = [
   ['get','/me/workspace',200,ref('Workspace')],
   ['get','/admin/settings',200,arr(ref('Setting'))],
   ['patch','/admin/settings/{key}',200,obj({ key: text, value: {}, revision: integer }),obj({ value: {}, revision: integer })],
+  ['get','/admin/secrets',200,arr(ref('SecretMeta'))],
+  ['put','/admin/secrets/{key}',200,obj({ key: text, configured: boolean, revision: integer }),obj({ value: text, revision: integer })],
   ['post','/admin/accounts',201,obj({ admitted: boolean }),obj({ email: text })],
   ['get','/admin/audit',200,page(ref('Audit'))],
   ['get','/trackers',200,page(ref('TrackerItem'))],
