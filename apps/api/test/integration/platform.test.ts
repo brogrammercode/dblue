@@ -289,4 +289,64 @@ describe('platform over HTTP and PostgreSQL', () => {
       for (const row of originalSettings.rows) await db.query('UPDATE platform.settings SET value=$1 WHERE key=$2', [JSON.stringify(row.value), row.key]);
     }
   });
+
+  it('supports per-member repeatable tasks, per-day skip, green intensity levels, and day visibility', async () => {
+    const tracker = (await as(owner, 'post', '/trackers').send({ name: 'Tasks tracker', timeZone: 'UTC' }).expect(201)).body.id;
+    const path = '/trackers/' + tracker;
+    await as(owner, 'post', path + '/members').send({ email: member.email }).expect(204);
+    const today = trackerToday('UTC');
+    const prevDate = new Date(Date.parse(today + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+    const sameMonth = prevDate.slice(0, 7) === today.slice(0, 7);
+
+    // Owner creates 1 repeatable task starting yesterday (or today if 1st of month) + 1 one-off task
+    const start = sameMonth ? prevDate : today;
+    const rep = (await as(owner, 'post', path + '/tasks').send({ title: 'Daily reading', repeatable: true, assignedDate: start }).expect(201)).body;
+    const oneOff = (await as(owner, 'post', path + '/tasks').send({ title: 'Write summary', repeatable: false, assignedDate: today }).expect(201)).body;
+
+    // Member has separate task set (empty)
+    const memberTasks = (await as(member, 'get', path + '/tasks').expect(200)).body;
+    expect(memberTasks).toEqual([]);
+
+    // Repeatable tasks come first
+    const ownerTasks = (await as(owner, 'get', path + '/tasks').expect(200)).body;
+    expect(ownerTasks[0].id).toBe(rep.id);
+    expect(ownerTasks[0].repeatable).toBe(true);
+    expect(ownerTasks[1].id).toBe(oneOff.id);
+
+    // Complete 1 of 2 tasks => 50% => level 2
+    await as(owner, 'put', path + '/days/' + today + '/tasks/' + rep.id).send({ status: 'done' }).expect(200);
+    const dayHalf = (await as(owner, 'get', path + '/days/' + today).expect(200)).body;
+    expect(dayHalf).toMatchObject({ total: 2, completed: 1, percent: 50, level: 2, visibility: 'private', locked: false });
+
+    // Member cannot see owner's private day
+    const lockedDay = (await as(member, 'get', path + '/days/' + today + '?memberId=' + owner.id).expect(200)).body;
+    expect(lockedDay).toMatchObject({ locked: true, tasks: [], level: 0 });
+
+    // Owner shares this specific day with members => member can see green level & tasks
+    await as(owner, 'put', path + '/days/' + today + '/visibility').send({ visibility: 'members' }).expect(200);
+    const sharedDay = (await as(member, 'get', path + '/days/' + today + '?memberId=' + owner.id).expect(200)).body;
+    expect(sharedDay).toMatchObject({ locked: false, visibility: 'members', total: 2, completed: 1, percent: 50, level: 2 });
+
+    // Skip repeatable task for that day only => remaining 1/1 = 100% (level 4)
+    await as(owner, 'put', path + '/days/' + today + '/tasks/' + oneOff.id).send({ status: 'done' }).expect(200);
+    await as(owner, 'put', path + '/days/' + today + '/tasks/' + rep.id).send({ status: 'skipped' }).expect(200);
+    const afterSkip = (await as(owner, 'get', path + '/days/' + today).expect(200)).body;
+    expect(afterSkip).toMatchObject({ total: 1, completed: 1, percent: 100, level: 4 });
+
+    // Turn off repeatability on today: unchecked future/today disappears, previous day still shows
+    await as(owner, 'put', path + '/days/' + today + '/tasks/' + rep.id).send({ status: 'open' }).expect(200);
+    await as(owner, 'patch', path + '/tasks/' + rep.id).send({ repeatable: false, effectiveDate: today }).expect(200);
+    const todayAfterOff = (await as(owner, 'get', path + '/days/' + today).expect(200)).body;
+    expect(todayAfterOff.tasks.some((t: { id: string }) => t.id === rep.id)).toBe(false);
+    if (sameMonth) {
+      const prevAfterOff = (await as(owner, 'get', path + '/days/' + prevDate).expect(200)).body;
+      expect(prevAfterOff.tasks.some((t: { id: string }) => t.id === rep.id)).toBe(true);
+    }
+
+    // Monthly heatmap covers 1st to last day of month
+    const heatmap = (await as(owner, 'get', path + '/heatmap?month=' + today.slice(0, 7)).expect(200)).body;
+    expect(heatmap.start.endsWith('-01')).toBe(true);
+    expect(heatmap.cells.length).toBeGreaterThanOrEqual(28);
+    expect(heatmap.cells.find((c: { date: string }) => c.date === today)).toMatchObject({ visibility: 'members', level: 4 });
+  });
 });

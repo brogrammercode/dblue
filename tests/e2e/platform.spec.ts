@@ -149,7 +149,7 @@ async function confirmDialog(page: import('@playwright/test').Page, title: strin
   await dialog.getByRole('button', { name: buttonName, exact: true }).click();
 }
 
-test('two users check in on the same date with separate heatmaps', async ({ browser }) => {
+test('two users manage per-member repeatable tasks, day modal, visibility, and monthly green heatmaps', async ({ browser }) => {
   const owner = await actor(browser);
   const member = await actor(browser);
   try {
@@ -162,16 +162,51 @@ test('two users check in on the same date with separate heatmaps', async ({ brow
     await createPanel.getByRole('button', { name: 'Create tracker' }).click();
     await confirmDialog(owner.page, 'Create tracker?', 'Create tracker');
     await expect(owner.page.getByRole('heading', { name: 'Browser consistency' })).toBeVisible();
-    await owner.page.getByRole('button', { name: /Inspect / }).click();
-    const ownerDayPanel = getInspector(owner.page, 'Day details');
-    await expect(ownerDayPanel.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
-    await expect(ownerDayPanel.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('background-color', 'rgb(24, 24, 27)');
-    await expect(ownerDayPanel.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('background-image', 'none');
-    await expect(ownerDayPanel.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('border-top-left-radius', '9px');
-    await expect(ownerDayPanel.getByRole('button', { name: 'Check in', exact: true })).toHaveCSS('height', '40px');
-    expect((await new AxeBuilder({ page: owner.page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
-    await ownerDayPanel.getByRole('button', { name: 'Close panel' }).last().click();
+    await expect(owner.page.getByRole('article', { name: /\(You\) heatmap/ })).toBeVisible();
 
+    // Add a repeatable task via the Day Modal and verify exact GitHub green + visibility toggle
+    const today = new Date().toISOString().slice(0, 10);
+    await owner.page.getByRole('button', { name: new RegExp(today) }).click();
+    const dayDialog = owner.page.getByRole('dialog', { name: new RegExp(today.slice(0, 4)) });
+    await expect(dayDialog).toBeVisible();
+    await dayDialog.getByLabel('Add task for this day').fill('Read 20 pages');
+    await dayDialog.getByRole('checkbox', { name: /Repeat daily from/ }).press('Space');
+    await dayDialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await confirmDialog(owner.page, 'Add task?', 'Add task');
+    await expect(dayDialog.getByText('Read 20 pages')).toBeVisible();
+    await expect(dayDialog.getByText('Repeated')).toBeVisible();
+
+    // Add a one-off task (unchecked)
+    await dayDialog.getByLabel('Add task for this day').fill('Write summary');
+    await dayDialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await confirmDialog(owner.page, 'Add task?', 'Add task');
+    await expect(dayDialog.getByText('Write summary')).toBeVisible();
+
+    // Check repeatable task => 1/2 = 50% => GitHub green level 2
+    let releaseCheck = () => {};
+    const checkGate = new Promise<void>(resolve => { releaseCheck = resolve; });
+    await owner.page.route('**/days/*/tasks/*', async route => { await checkGate; await route.continue(); }, { times: 1 });
+    await dayDialog.getByRole('checkbox', { name: 'Read 20 pages' }).click();
+    const confirmTask = owner.page.getByRole('dialog', { name: 'Mark task complete?' });
+    await expect(confirmTask).toBeVisible();
+    const confirmTaskBtn = confirmTask.getByRole('button', { name: 'Mark complete', exact: true });
+    try {
+      await confirmTaskBtn.click();
+      await expect(confirmTaskBtn).toBeDisabled();
+      await expect(confirmTaskBtn.locator('[data-slot="spinner"]')).toBeVisible();
+    } finally { releaseCheck(); }
+    await expect(dayDialog.getByText('1 of 2 tasks completed · 50%')).toBeVisible();
+
+    // Share this day with members
+    await dayDialog.getByRole('button', { name: 'Shared', exact: true }).click();
+    await confirmDialog(owner.page, 'Share this day with members?', 'Share day');
+
+    // Run axe accessibility check on the tracker page with modal closed
+    await dayDialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(owner.page.getByRole('button', { name: new RegExp(today) })).toHaveAttribute('data-level', '2');
+    expect((await new AxeBuilder({ page: owner.page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
+
+    // Invite member & confirm independent empty task set
     await owner.page.getByRole('button', { name: 'Members', exact: true }).click();
     const membersPanel = getInspector(owner.page, 'Members');
     await membersPanel.getByLabel('Admitted account email').fill(member.email);
@@ -182,62 +217,30 @@ test('two users check in on the same date with separate heatmaps', async ({ brow
 
     const direct = owner.page.url();
     await member.page.goto(direct);
-    await expect(member.page.getByRole('heading', { name: 'Your heatmap' })).toBeVisible();
-    const currentDay = member.page.getByRole('group', { name: /Daily check-ins/ }).locator('[aria-pressed="true"]');
-    await currentDay.click();
-    const memberDayPanel = getInspector(member.page, 'Day details');
-    await expect(memberDayPanel.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
-    const selectedDate = await memberDayPanel.getByLabel('Selected date').inputValue();
-    await memberDayPanel.getByRole('button', { name: 'Close panel' }).last().click();
-    await currentDay.press('ArrowUp');
-    await expect(memberDayPanel.getByLabel('Selected date')).not.toHaveValue(selectedDate);
-    await member.page.getByRole('group', { name: /Daily check-ins/ }).locator('[aria-pressed="true"]').press('End');
-    await expect(memberDayPanel.getByLabel('Selected date')).toHaveValue(selectedDate);
-    await memberDayPanel.getByRole('button', { name: 'Close panel' }).last().click();
+    await member.page.getByRole('button', { name: 'Tasks', exact: true }).click();
+    const memberTasksPanel = getInspector(member.page, 'My tasks');
+    await expect(memberTasksPanel.getByText(/No tasks yet/)).toBeVisible();
+    await memberTasksPanel.getByRole('button', { name: 'Close panel' }).last().click();
 
-    await owner.page.getByRole('button', { name: /Inspect / }).click();
-    let releaseCheckIn = () => {};
-    const checkInGate = new Promise<void>(resolve => { releaseCheckIn = resolve; });
-    await owner.page.route('**/check-ins/*', async route => {
-      await checkInGate;
-      await route.continue();
-    }, { times: 1 });
-    const checkIn = ownerDayPanel.getByRole('button', { name: 'Check in', exact: true });
-    await checkIn.click();
-    const confirmCheckInDialog = owner.page.getByRole('dialog', { name: 'Mark day complete?' });
-    await expect(confirmCheckInDialog).toBeVisible();
-    const confirmCheckInButton = confirmCheckInDialog.getByRole('button', { name: 'Check in', exact: true });
-    try {
-      await confirmCheckInButton.click();
-      await expect(confirmCheckInButton).toBeDisabled();
-      await expect(confirmCheckInButton.locator('[data-slot="spinner"]')).toBeVisible();
-    } finally { releaseCheckIn(); }
-    await expect(ownerDayPanel.getByRole('button', { name: 'Undo check-in' })).toBeVisible();
-    await ownerDayPanel.getByRole('button', { name: 'Close panel' }).last().click();
-
+    // Cache reuse on return visit
     let revisitFetches = 0;
-    owner.page.on('request', request => { if (request.url().endsWith('/heatmap')) revisitFetches++; });
+    owner.page.on('request', request => { if (request.url().includes('/heatmap')) revisitFetches++; });
     await clickNavLink(owner.page, 'All tools', 'Tool entities');
     await expect(owner.page.getByRole('heading', { name: 'All tools' })).toBeVisible();
     await owner.page.getByRole('link', { name: 'Consistency Tracker', exact: false }).last().click();
     await clickNavLink(owner.page, 'Browser consistency', 'Tool entities');
-    await owner.page.getByRole('button', { name: /Inspect / }).click();
-    await expect(ownerDayPanel.getByRole('button', { name: 'Undo check-in' })).toBeVisible();
+    await expect(owner.page.getByRole('article', { name: /\(You\) heatmap/ }).getByRole('button', { name: new RegExp(today) })).toHaveAttribute('data-level', '2');
     expect(revisitFetches).toBe(0);
 
-    await member.page.getByRole('button', { name: /Inspect / }).click();
-    await expect(memberDayPanel.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
-    await memberDayPanel.getByRole('button', { name: 'Check in', exact: true }).click();
-    await confirmDialog(member.page, 'Mark day complete?', 'Check in');
-    await expect(memberDayPanel.getByRole('button', { name: 'Undo check-in' })).toBeVisible();
-    await ownerDayPanel.getByRole('button', { name: 'Undo check-in' }).click();
-    await confirmDialog(owner.page, 'Undo check-in?', 'Undo check-in');
-    await expect(ownerDayPanel.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
-    await ownerDayPanel.getByRole('button', { name: 'Close panel' }).last().click();
-    await member.page.reload();
-    await member.page.getByRole('button', { name: /Inspect / }).click();
-    await expect(memberDayPanel.getByRole('button', { name: 'Undo check-in' })).toBeVisible();
+    // Owner skips repeatable task for today only => remaining 0/1 = 0% (level 0)
+    const ownerCard = owner.page.getByRole('article', { name: /\(You\) heatmap/ });
+    await ownerCard.getByRole('button', { name: new RegExp(today) }).click();
+    await dayDialog.getByRole('button', { name: 'Skip day' }).click();
+    await confirmDialog(owner.page, 'Remove for this day only?', 'Skip day');
+    await expect(dayDialog.getByText('Read 20 pages')).toHaveCount(0);
+    await dayDialog.getByRole('button', { name: 'Done', exact: true }).click();
 
+    // Remove member and confirm access revoked
     await owner.page.getByRole('button', { name: 'Members', exact: true }).click();
     await membersPanel.getByRole('button', { name: 'Remove', exact: true }).click();
     await confirmDialog(owner.page, 'Remove member?', 'Remove member');
@@ -302,15 +305,16 @@ test('a stale revisit keeps visible data while the background response is delaye
     await createPanel.getByLabel('Tracker name').fill('Cached calendar');
     await createPanel.getByRole('button', { name: 'Create tracker' }).click();
     await confirmDialog(user.page, 'Create tracker?', 'Create tracker');
-    await expect(user.page.getByRole('heading', { name: 'Your heatmap' })).toBeVisible();
+    await expect(user.page.getByRole('heading', { name: 'Browser consistency' }).or(user.page.getByRole('heading', { name: 'Cached calendar' }))).toBeVisible();
     await clickNavLink(user.page, 'All tools', 'Tool entities');
     await expect(user.page.getByRole('heading', { name: 'All tools' })).toBeVisible();
-    await user.page.route('**/api/v1/trackers/*/heatmap', async route => { await gate; await route.continue(); });
+    await user.page.route('**/api/v1/trackers/*/heatmap*', async route => { await gate; await route.continue(); });
     await user.page.getByRole('link', { name: 'Consistency Tracker', exact: false }).last().click();
     await clickNavLink(user.page, 'Cached calendar', 'Tool entities');
+    await user.page.getByRole('button', { name: 'You', exact: true }).click();
     const heatmap = user.page.getByRole('heading', { name: /Your heatmap/ });
     await expect(heatmap.getByRole('status')).toHaveText('Refreshing…');
-    await expect(user.page.getByRole('button', { name: /Inspect / })).toBeVisible();
+    await expect(user.page.getByRole('button', { name: 'Inspect details' })).toBeVisible();
     await expect(user.page.getByRole('status', { name: 'Loading heatmap' })).toHaveCount(0);
     release();
     await expect(heatmap.getByRole('status')).toHaveCount(0);
