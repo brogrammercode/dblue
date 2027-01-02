@@ -325,9 +325,9 @@ describe('platform over HTTP and PostgreSQL', () => {
     // Complete 1 of 2 tasks => 50% => level 2
     await as(owner, 'put', path + '/days/' + today + '/tasks/' + rep.id).send({ status: 'done' }).expect(200);
     const dayHalf = (await as(owner, 'get', path + '/days/' + today).expect(200)).body;
-    expect(dayHalf).toMatchObject({ total: 2, completed: 1, percent: 50, level: 2, visibility: 'private', locked: false });
+    expect(dayHalf).toMatchObject({ total: 2, completed: 1, percent: 50, level: 2, visibility: 'members', locked: false });
 
-    // Member cannot see owner's private day
+    await as(owner, 'put', path + '/days/' + today + '/visibility').send({ visibility: 'private' }).expect(200);
     const lockedDay = (await as(member, 'get', path + '/days/' + today + '?memberId=' + owner.id).expect(200)).body;
     expect(lockedDay).toMatchObject({ locked: true, tasks: [], level: 0 });
 
@@ -357,5 +357,60 @@ describe('platform over HTTP and PostgreSQL', () => {
     expect(heatmap.start.endsWith('-01')).toBe(true);
     expect(heatmap.cells.length).toBeGreaterThanOrEqual(28);
     expect(heatmap.cells.find((c: { date: string }) => c.date === today)).toMatchObject({ visibility: 'members', level: 4 });
+  });
+
+  it('shows the owner to active members and enforces both visibility levels', async () => {
+    const tracker = (await as(owner, 'post', '/trackers').send({ name: 'Sharing settings', timeZone: 'UTC' }).expect(201)).body.id;
+    const path = '/trackers/' + tracker;
+    const today = trackerToday('UTC');
+    const month = today.slice(0, 7);
+    const roster = path + '/heatmap/members?month=' + month;
+    const heatmap = path + '/heatmap?month=' + month + '&memberId=' + owner.id;
+    const day = path + '/days/' + today;
+    const memberDay = day + '?memberId=' + owner.id;
+    const setting = path + '/months/' + month + '/visibility';
+    await as(owner, 'post', path + '/members').send({ email: member.email }).expect(204);
+    await as(outsider, 'get', roster).expect(404);
+    await as(member, 'get', path + '/members').expect(404);
+    const initialRoster = (await as(member, 'get', roster).expect(200)).body;
+    expect(initialRoster).toMatchObject([{ id: owner.id }]);
+    expect(initialRoster[0]).not.toHaveProperty('email');
+    await as(member, 'get', heatmap).expect(200).expect(result => {
+      expect(result.body.monthVisibility).toBe('members');
+    });
+
+    // The previous API created rows without a sharing flag.
+    await db.query('INSERT INTO consistency.tasks(tracker_id,member_id,title,assigned_date) VALUES($1,$2,$3,$4)',
+      [tracker, owner.id, 'Legacy private task', today]);
+    await as(member, 'get', memberDay).expect(200).expect(result => {
+      expect(result.body).toMatchObject({ locked: true, tasks: [], total: 0 });
+    });
+    await as(member, 'get', heatmap).expect(200).expect(result => {
+      expect(result.body.cells.find((cell: { date: string }) => cell.date === today)).toMatchObject({ locked: true, total: 0 });
+    });
+
+    await as(owner, 'put', day + '/visibility').send({ visibility: 'members' }).expect(200);
+    await as(member, 'get', memberDay).expect(200).expect(result => {
+      expect(result.body).toMatchObject({ locked: false, tasks: [{ title: 'Legacy private task' }] });
+    });
+    await as(member, 'put', setting).send({ visibility: 'private', memberId: owner.id }).expect(400);
+    await as(member, 'put', setting).send({ visibility: 'private' }).expect(200);
+    await as(member, 'get', heatmap).expect(200);
+    await as(owner, 'put', setting).send({ visibility: 'private' }).expect(200);
+    await as(member, 'get', roster).expect(200, []);
+    await as(member, 'get', heatmap).expect(404);
+    await as(member, 'get', memberDay).expect(200).expect(result => {
+      expect(result.body).toMatchObject({ locked: true, tasks: [], total: 0 });
+    });
+    await as(owner, 'get', heatmap).expect(200).expect(result => {
+      expect(result.body.monthVisibility).toBe('private');
+    });
+
+    await as(owner, 'put', day + '/visibility').send({ visibility: 'private' }).expect(200);
+    await as(owner, 'put', setting).send({ visibility: 'members' }).expect(200);
+    await as(member, 'get', heatmap).expect(200);
+    await as(member, 'get', memberDay).expect(200).expect(result => {
+      expect(result.body).toMatchObject({ locked: true, tasks: [], total: 0 });
+    });
   });
 });

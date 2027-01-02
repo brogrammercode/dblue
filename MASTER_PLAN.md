@@ -91,3 +91,17 @@ The owner supplied a second authentication reference and requested a centered li
 | Release readiness | Apply migration `20270102100000_oauth_attempts.sql`, register both callback URLs, and supply `GOOGLE_CLIENT_SECRET` privately. Production release and credential updates require separate authorization. |
 
 Production deployment and credential updates remain outside this approval.
+
+## Tracker card sharing
+
+**Requirement `DBL-REQ-014`.** The repository owner requested that All show the owner's heatmap card for other tracker members, that each member can select month visibility, and that new day and month choices start as Shared with Private selected manually. The owner authorized pushing the fix to `main` and merging to `master`.
+
+**Architecture `TRACKER-VISIBILITY-01`.** The owner approved G2 on 2027-01-02. See [sharing boundaries](ARCHITECTURE.md#tracker-sharing).
+
+**Execution plan `TRACKER-VISIBILITY-01-r1`.** The owner approved G3 and autonomous execution on 2027-01-02. The owner also requested desktop secondary navigation resizing before release.
+
+| Task | Deliverable and acceptance |
+| --- | --- |
+| DBL-T-017 | Add the month setting migration and server visibility rules. Active members can discover the owner through All. Private months and days withhold data at API boundaries. A migration fixture verifies historical protection and fresh defaults. Regenerate contracts. |
+| DBL-T-018 | Add Shared and Private controls using the existing visibility and confirmation pattern. Verify the owner appears in a member's All view, month changes persist, private cards disappear, and the owner retains access. Add the desktop divider and verify drag and keyboard resizing. Update the design system. |
+| DBL-T-019 | Run local build, checks, API integration, and browser regressions. Verify the production migration, push to `main` and merge to `master` after release checks. Retain the migration on recovery and preserve month enforcement in the API. |

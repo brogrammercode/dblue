@@ -40,9 +40,11 @@ const EDIT_TASK = z.strictObject({
 const DAY_TASK_STATUS = z.strictObject({
   status: z.enum(['done', 'open', 'skipped']),
 });
-const DAY_VISIBILITY = z.strictObject({
+const VISIBILITY_BODY = z.strictObject({
   visibility: z.enum(['private', 'members']),
 });
+const MONTH_QUERY = z.strictObject({ month: MONTH });
+type Visibility = z.infer<typeof VISIBILITY_BODY>['visibility'];
 const LIST_QUERY = z.strictObject({
   fields: z.string().max(150).optional(), limit: z.coerce.number().int().min(1).max(100).optional(),
   cursor: z.string().max(450).optional(), archived: z.enum(['true', 'false']).optional(),
@@ -191,6 +193,33 @@ export class TrackerService {
     return rows;
   }
 
+  async heatmapMembers(actor: string, id: string, month: string) {
+    await this.lookup(actor, id);
+    const { rows } = await this.db.query(
+      `SELECT a.id, a.display_name AS name, a.avatar_url AS "avatarUrl"
+       FROM consistency.memberships m JOIN platform.accounts a ON a.id=m.account_id
+       LEFT JOIN consistency.month_settings s
+         ON s.tracker_id=m.tracker_id AND s.member_id=m.account_id AND s.month_start=$3
+       WHERE m.tracker_id=$1 AND m.active AND m.account_id<>$2
+         AND COALESCE(s.visibility, 'members')='members'
+         AND EXISTS (
+           SELECT 1 FROM consistency.memberships
+           WHERE tracker_id=$1 AND account_id=$2 AND active
+         )
+       ORDER BY a.display_name, a.id`,
+      [id, actor, monthWindow(month).start],
+    );
+    return rows;
+  }
+
+  private async monthVisibility(client: PoolClient, id: string, memberId: string, monthStart: string): Promise<Visibility> {
+    const { rows } = await client.query<{ visibility: Visibility }>(
+      'SELECT visibility FROM consistency.month_settings WHERE tracker_id=$1 AND member_id=$2 AND month_start=$3',
+      [id, memberId, monthStart],
+    );
+    return rows[0]?.visibility ?? 'members';
+  }
+
   async add(actor: string, id: string, email: string) {
     await this.db.transaction(async client => {
       const tracker = await this.lookup(actor, id, client, true);
@@ -218,8 +247,9 @@ export class TrackerService {
       assigned_date: string;
       repeat_started_on: string | null;
       repeat_ended_on: string | null;
+      shared_by_default: boolean;
     }>(
-      `SELECT id, title, repeatable, assigned_date::text, repeat_started_on::text, repeat_ended_on::text
+      `SELECT id, repeatable, assigned_date::text, repeat_started_on::text, repeat_ended_on::text, shared_by_default
        FROM consistency.tasks
        WHERE tracker_id=$1 AND member_id=$2
        ORDER BY repeatable DESC, assigned_date DESC, created_at ASC`,
@@ -247,9 +277,11 @@ export class TrackerService {
       const today = trackerToday(tracker.time_zone);
       const month = query.month ?? today.slice(0, 7);
       const win = monthWindow(month);
+      const monthVisibility = await this.monthVisibility(client, id, targetMember, win.start);
+      if (!isSelf && monthVisibility === 'private') throw new NotFoundException('Heatmap not found.');
 
-      const checkInsRes = await client.query<{ local_date: string }>(
-        'SELECT local_date::text FROM consistency.check_ins WHERE tracker_id=$1 AND member_id=$2 AND local_date BETWEEN $3 AND $4 ORDER BY local_date',
+      const checkInsRes = await client.query<{ local_date: string; shared_by_default: boolean }>(
+        'SELECT local_date::text, shared_by_default FROM consistency.check_ins WHERE tracker_id=$1 AND member_id=$2 AND local_date BETWEEN $3 AND $4',
         [id, targetMember, win.start, win.end],
       );
       const visRes = await client.query<{ local_date: string; visibility: 'private' | 'members' }>(
@@ -258,7 +290,7 @@ export class TrackerService {
       );
       const loaded = await this.loadTasksWithLogs(client, id, targetMember, win.start, win.end);
 
-      const legacyDays = new Set(checkInsRes.rows.map(r => r.local_date));
+      const checkIns = new Map(checkInsRes.rows.map(r => [r.local_date, r.shared_by_default]));
       const visMap = new Map(visRes.rows.map(r => [r.local_date, r.visibility]));
 
       let perfectDays = 0;
@@ -269,22 +301,24 @@ export class TrackerService {
       const activeCompletedDates: string[] = [];
 
       const cells = win.dates.map(date => {
-        const visibility = visMap.get(date) ?? 'private';
-        const locked = !isSelf && visibility !== 'members';
-        if (locked) {
-          return { date, total: 0, completed: 0, percent: 0, level: 0 as const, visibility, locked: true };
-        }
         let total = 0;
         let completed = 0;
+        let sharedByDefault = checkIns.get(date) !== false;
         for (const task of loaded.tasks) {
           const logStatus = loaded.logMap.get(`${task.id}:${date}`) ?? null;
           if (isTaskActiveOnDate({ ...task, log_status: logStatus }, date)) {
             total++;
             if (logStatus === 'done') completed++;
+            sharedByDefault &&= task.shared_by_default;
           }
         }
+        const visibility = visMap.get(date) ?? (sharedByDefault ? 'members' : 'private');
+        const locked = !isSelf && visibility !== 'members';
+        if (locked) {
+          return { date, total: 0, completed: 0, percent: 0, level: 0 as const, visibility, locked: true };
+        }
         // Preserve legacy binary check-ins on days that have no tasks yet.
-        if (total === 0 && legacyDays.has(date)) {
+        if (total === 0 && checkIns.has(date)) {
           total = 1;
           completed = 1;
         }
@@ -330,6 +364,7 @@ export class TrackerService {
         end: win.end,
         timeZone: tracker.time_zone,
         memberId: targetMember,
+        monthVisibility,
         days: activeCompletedDates,
         cells,
         completed: summary.completed,
@@ -383,8 +418,8 @@ export class TrackerService {
         id: string; title: string; repeatable: boolean; assigned_date: string;
         repeat_started_on: string | null; repeat_ended_on: string | null;
       }>(
-        `INSERT INTO consistency.tasks(tracker_id, member_id, title, repeatable, assigned_date, repeat_started_on)
-         VALUES($1,$2,$3,$4,$5,$6)
+        `INSERT INTO consistency.tasks(tracker_id, member_id, title, repeatable, assigned_date, repeat_started_on, shared_by_default)
+         VALUES($1,$2,$3,$4,$5,$6,true)
          RETURNING id, title, repeatable, assigned_date::text, repeat_started_on::text, repeat_ended_on::text`,
         [id, actor, input.title, input.repeatable, assignedDate, repeatStartedOn],
       );
@@ -474,32 +509,46 @@ export class TrackerService {
       await this.lookup(actor, id, client);
       const targetMember = query.memberId ?? actor;
       const isSelf = targetMember === actor;
-      if (!isSelf) await this.assertMember(id, targetMember, client);
-
-      const visRes = await client.query<{ visibility: 'private' | 'members' }>(
-        'SELECT visibility FROM consistency.day_settings WHERE tracker_id=$1 AND member_id=$2 AND local_date=$3',
-        [id, targetMember, date],
-      );
-      const visibility = visRes.rows[0]?.visibility ?? 'private';
-      const locked = !isSelf && visibility !== 'members';
-      if (locked) {
-        return { date, visibility, locked: true, total: 0, completed: 0, percent: 0, level: 0 as const, tasks: [] };
+      const lockedDay = (visibility: Visibility) => ({
+        date, visibility, locked: true, total: 0, completed: 0, percent: 0, level: 0 as const, tasks: [],
+      });
+      if (!isSelf) {
+        await this.assertMember(id, targetMember, client);
+        if (await this.monthVisibility(client, id, targetMember, monthWindow(date.slice(0, 7)).start) === 'private') {
+          return lockedDay('private');
+        }
       }
 
-      const { rows } = await client.query<DayTaskRow>(
+      const visRes = await client.query<{ visibility: Visibility | null; shared_by_default: boolean }>(
+        `SELECT
+           (SELECT visibility FROM consistency.day_settings WHERE tracker_id=$1 AND member_id=$2 AND local_date=$3),
+           COALESCE((SELECT shared_by_default FROM consistency.check_ins WHERE tracker_id=$1 AND member_id=$2 AND local_date=$3), true) AS shared_by_default`,
+        [id, targetMember, date],
+      );
+      const choice = visRes.rows[0];
+      if (!isSelf && choice.visibility === 'private') return lockedDay('private');
+
+      const { rows } = await client.query<DayTaskRow & { shared_by_default: boolean }>(
         `SELECT t.id, t.title, t.repeatable, t.assigned_date::text,
-                t.repeat_started_on::text, t.repeat_ended_on::text,
+                t.repeat_started_on::text, t.repeat_ended_on::text, t.shared_by_default,
                 l.status AS log_status,
-                (SELECT max(ll.local_date)::text FROM consistency.task_logs ll WHERE ll.task_id=t.id AND ll.status='done') AS completed_date
+                CASE WHEN $4::boolean THEN
+                  (SELECT max(ll.local_date)::text FROM consistency.task_logs ll WHERE ll.task_id=t.id AND ll.status='done')
+                  WHEN l.status='done' THEN l.local_date::text
+                END AS completed_date
          FROM consistency.tasks t
          LEFT JOIN consistency.task_logs l ON l.task_id=t.id AND l.local_date=$3::date
          WHERE t.tracker_id=$1 AND t.member_id=$2
          ORDER BY t.repeatable DESC, t.assigned_date DESC, t.created_at ASC`,
-        [id, targetMember, date],
+        [id, targetMember, date, isSelf],
       );
 
-      const tasks = rows
-        .filter(row => isTaskActiveOnDate(row, date))
+      const activeTasks = rows.filter(row => isTaskActiveOnDate(row, date));
+      const sharedByDefault = choice.shared_by_default && activeTasks.every(task => task.shared_by_default);
+      const visibility = choice.visibility ?? (sharedByDefault ? 'members' : 'private');
+      if (!isSelf && visibility === 'private') return lockedDay(visibility);
+
+      const tasks = activeTasks
         .map(row => ({
           id: row.id,
           title: row.title,
@@ -544,7 +593,7 @@ export class TrackerService {
     });
   }
 
-  async setDayVisibility(actor: string, id: string, date: string, visibility: 'private' | 'members') {
+  async setDayVisibility(actor: string, id: string, date: string, visibility: Visibility) {
     return this.db.transaction(async client => {
       const tracker = await this.lookup(actor, id, client);
       if (tracker.archived) throw new ConflictException('Archived trackers are read-only.');
@@ -555,6 +604,20 @@ export class TrackerService {
         [id, actor, date, visibility],
       );
       return { date, visibility };
+    });
+  }
+
+  async setMonthVisibility(actor: string, id: string, month: string, visibility: Visibility) {
+    return this.db.transaction(async client => {
+      const tracker = await this.lookup(actor, id, client);
+      if (tracker.archived) throw new ConflictException('Archived trackers are read-only.');
+      await client.query(
+        `INSERT INTO consistency.month_settings(tracker_id, member_id, month_start, visibility)
+         VALUES($1,$2,$3,$4)
+         ON CONFLICT(tracker_id, member_id, month_start) DO UPDATE SET visibility=EXCLUDED.visibility`,
+        [id, actor, monthWindow(month).start, visibility],
+      );
+      return { month, visibility };
     });
   }
 
@@ -597,7 +660,7 @@ export class TrackerService {
       const tracker = await this.lookup(actor, id, client);
       if (tracker.archived) throw new ConflictException('Archived trackers are read-only.');
       if (date > trackerToday(tracker.time_zone)) throw new BadRequestException('Future days cannot be checked in.');
-      if (complete) await client.query('INSERT INTO consistency.check_ins(tracker_id,member_id,local_date) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [id, actor, date]);
+      if (complete) await client.query('INSERT INTO consistency.check_ins(tracker_id,member_id,local_date,shared_by_default) VALUES($1,$2,$3,true) ON CONFLICT DO NOTHING', [id, actor, date]);
       else await client.query('DELETE FROM consistency.check_ins WHERE tracker_id=$1 AND member_id=$2 AND local_date=$3', [id, actor, date]);
       return { date, complete };
     });
@@ -629,6 +692,16 @@ export class TrackerController {
   @Get(':id/heatmap')
   async heatmap(@Req() req: Request, @Param('id') id: string, @Query() query: unknown) {
     return this.trackers.heatmap(await this.access(req), parse(ID, id), parse(HEATMAP_QUERY, query));
+  }
+
+  @Get(':id/heatmap/members')
+  async heatmapMembers(@Req() req: Request, @Param('id') id: string, @Query() query: unknown) {
+    return this.trackers.heatmapMembers(await this.access(req), parse(ID, id), parse(MONTH_QUERY, query).month);
+  }
+
+  @Put(':id/months/:month/visibility')
+  async setMonthVisibility(@Req() req: Request, @Param('id') id: string, @Param('month') month: string, @Body() body: unknown) {
+    return this.trackers.setMonthVisibility(await this.access(req, true), parse(ID, id), parse(MONTH, month), parse(VISIBILITY_BODY, body).visibility);
   }
 
   @Get(':id/tasks')
@@ -664,7 +737,7 @@ export class TrackerController {
 
   @Put(':id/days/:date/visibility')
   async setDayVisibility(@Req() req: Request, @Param('id') id: string, @Param('date') date: string, @Body() body: unknown) {
-    return this.trackers.setDayVisibility(await this.access(req, true), parse(ID, id), parse(DAY, date), parse(DAY_VISIBILITY, body).visibility);
+    return this.trackers.setDayVisibility(await this.access(req, true), parse(ID, id), parse(DAY, date), parse(VISIBILITY_BODY, body).visibility);
   }
 
   @Put(':id/days/:date/complete-all')
