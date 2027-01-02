@@ -1,33 +1,72 @@
-import { LoaderCircle } from 'lucide-react';
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Alert as ShadcnAlert } from './components/alert';
+import { Button as ShadcnButton } from './components/button';
+import { Card, CardContent, CardHeader } from './components/card';
+import { Input } from './components/input';
+import { Label } from './components/label';
+import { Skeleton as ShadcnSkeleton } from './components/skeleton';
+import { Spinner } from './components/spinner';
+import { cn } from './lib/utils';
 
-const BUTTON_VARIANTS = {
-  primary: 'border-transparent bg-primary text-white hover:bg-primary-hover',
-  secondary: 'border-border-strong bg-surface text-text hover:bg-hover',
-  ghost: 'border-transparent text-text hover:bg-hover',
-} as const;
+export { Badge } from './components/badge';
+export { Card, CardContent, CardDescription } from './components/card';
+export { Checkbox } from './components/checkbox';
+export { Item } from './components/item';
+export { Label } from './components/label';
 
-export function Button({ pending = false, variant = 'primary', disabled, className = '', children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { pending?: boolean; variant?: 'primary' | 'secondary' | 'ghost' }) {
-  return <button type="button" {...props} className={`relative inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 font-semibold whitespace-nowrap disabled:cursor-default disabled:opacity-65 md:min-h-9 ${BUTTON_VARIANTS[variant]} ${className}`} aria-busy={pending} disabled={disabled || pending}>
-    <span className={pending ? 'opacity-0' : undefined}>{children}</span>
-    {pending && <LoaderCircle className="pointer-events-none absolute inset-0 m-auto animate-spin motion-reduce:animate-none" size={14} aria-hidden="true" />}
-  </button>;
+type ButtonProps = Omit<ComponentProps<typeof ShadcnButton>, 'variant' | 'size'> & {
+  pending?: boolean;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'day';
+};
+
+export function Button({ pending = false, variant = 'primary', asChild, disabled, className, children, type = 'button', ...props }: ButtonProps) {
+  const style = variant === 'primary' ? 'default' : variant === 'secondary' ? 'outline' : variant;
+  const classes = cn(
+    variant === 'day' ? undefined : 'min-h-11 cursor-pointer px-3 font-semibold md:min-h-9',
+    variant === 'secondary' && 'border-border-strong bg-surface hover:bg-hover',
+    variant === 'ghost' && 'hover:bg-hover',
+    className,
+  );
+  if (asChild) return <ShadcnButton {...props} asChild variant={style} className={classes}>{children}</ShadcnButton>;
+
+  return <ShadcnButton {...props} type={type} variant={style} size={variant === 'day' ? 'day' : 'default'}
+    className={cn('relative', classes)} aria-busy={pending || undefined} disabled={disabled || pending}>
+    {pending ? <>
+      <span className="opacity-0">{children}</span>
+      <Spinner className="pointer-events-none absolute inset-0 m-auto size-3.5 motion-reduce:animate-none" aria-hidden="true" />
+    </> : children}
+  </ShadcnButton>;
+}
+
+export function InputField({ label, id, ...props }: ComponentProps<typeof Input> & { label: ReactNode }) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  return <div className="grid gap-1">
+    <Label htmlFor={inputId}>{label}</Label>
+    <Input {...props} id={inputId} className={cn('min-h-9 bg-surface', props.className)} />
+  </div>;
+}
+
+export function SkeletonBlock({ className, ...props }: ComponentProps<typeof ShadcnSkeleton>) {
+  return <ShadcnSkeleton {...props} aria-hidden="true" className={cn('bg-skeleton motion-reduce:animate-none', className)} />;
 }
 
 export function Skeleton({ rows = 3, label = 'Loading content' }: { rows?: number; label?: string }) {
   return <div className="grid gap-3" role="status" aria-label={label}>
-    {Array.from({ length: rows }, (_, index) => <div key={index} className="min-h-9 rounded-lg bg-skeleton nth-[3n+1]:w-[74%]" aria-hidden="true" />)}
+    {Array.from({ length: rows }, (_, index) => <SkeletonBlock key={index} className="min-h-9 rounded-lg nth-[3n+1]:w-[74%]" />)}
   </div>;
 }
 
 export function Panel({ title, refreshing, children }: { title?: string; refreshing?: boolean; children: ReactNode }) {
-  return <section className="grid gap-3 rounded-xl border border-border bg-surface p-5">
-    {title && <h2>{title} {refreshing && <small className="ml-2 text-xs font-medium text-text-muted" role="status">Refreshing…</small>}</h2>}
-    {children}
-  </section>;
+  return <Card className="min-w-0 gap-3 overflow-visible border border-border py-5 text-[15px]/[23px] ring-0">
+    {title && <CardHeader className="px-5"><h2>{title} {refreshing && <small className="ml-2 text-xs font-medium text-text-muted" role="status">Refreshing&hellip;</small>}</h2></CardHeader>}
+    <CardContent className="grid gap-3 px-5">{children}</CardContent>
+  </Card>;
 }
 
-export function Alert({ children }: { children: ReactNode }) { return <div className="rounded-lg bg-danger-bg p-3 text-danger-fg" role="alert">{children}</div>; }
+export function Alert({ children }: { children: ReactNode }) {
+  return <ShadcnAlert variant="destructive" className="gap-2 border-transparent bg-danger-bg p-3 text-danger-fg">{children}</ShadcnAlert>;
+}
 
 type GoogleApi = {
   initialize: (options: { client_id: string; nonce: string; callback: (result: { credential: string }) => void }) => void;

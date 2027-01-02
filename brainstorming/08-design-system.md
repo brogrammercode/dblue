@@ -130,7 +130,7 @@ Apply the same state order to interactive components. Base, hover, active, focus
 
 | Area | Rule |
 | --- | --- |
-| Source of truth | Implement tokens in shared CSS under `packages/ui` and expose semantic Tailwind 4 theme utilities. Import that theme from web and admin. Use the canonical constants module for named behavioral constants. Keep configurable application behavior in Admin Settings. [Tailwind theme variables](https://tailwindcss.com/docs/theme) |
+| Source of truth | Implement tokens in shared CSS under `packages/ui` and expose semantic Tailwind 4 utilities. Theme the shared shadcn/ui catalogue with those tokens and use the catalogue in both apps. Use the canonical constants module for named behavioral constants and Admin Settings for adjustable application behavior. [Web rulebook](07-web-rulebook.md#mandatory-shadcnui-components) · [Tailwind theme variables](https://tailwindcss.com/docs/theme) |
 | Component APIs | Build shared typed variants for size, intent, and state. Reuse existing variants before adding one. Keep colors, spacing, radius, shadows, and icon geometry on tokens. Use one shared specimen screen to exercise every supported component state. |
 | Visual checks | Compare changes to the Dblue specimen at desktop, medium, and compact widths. Capture stable states for new or changed shared components in Playwright, including keyboard focus, menus, dialogs, skeletons, pending buttons, and cached refresh. Use deterministic fixtures and wait for fonts before capture. |
 | Accessibility checks | Test keyboard navigation, screen reader names and state announcements, visible focus, text zoom, contrast, and reduced motion. Include long names, wrapped labels, empty screens, and error responses. |

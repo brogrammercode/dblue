@@ -57,13 +57,16 @@ Run integration and browser checks against the isolated `dblue_test` database. S
 | `apps/api/test` | Calendar and real PostgreSQL API tests |
 | `apps/web/src` | Workspace shell, Zustand state, request queue, tracker screens |
 | `apps/admin/src` | First-admin setup, settings, admission, and audit screens |
-| `packages/ui/src` | Shared React primitives, Tailwind tokens, and font imports |
+| `packages/ui/src/components` | Shared shadcn/ui registry components used by Web and Admin |
+| `packages/ui/src/theme.css` | Tailwind 4 tokens and font imports |
 | `packages/api-client` | Shared client and generated OpenAPI schema and types |
 | `packages/constants/src` | Canonical named constants |
 | `db/migrations` | Ordered SQL migrations applied by dbmate |
 | `tests/e2e` | Browser flows across the real local API and frontend processes |
 
 Vite and NestJS write build artifacts to each app's `dist/`. Commit the OpenAPI schema and generated types. Review changes to the generated client along with endpoint changes.
+
+The Web and Admin `components.json` files target the shared `@dblue/ui` catalogue. To add a missing component, run `pnpm dlx shadcn@latest add <component>` from `apps/web` or `apps/admin`, then review the generated code and dependencies in `packages/ui`. Use the Dblue theme and the [Web rulebook](brainstorming/07-web-rulebook.md#mandatory-shadcnui-components) when composing features.
 
 ## Staging
 

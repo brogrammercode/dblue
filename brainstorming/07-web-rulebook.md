@@ -1,6 +1,13 @@
 # Web Rulebook
 
-These rules apply to the React workspace in `apps/web` and to shared browser code used by `apps/admin`. Use React, TypeScript, Vite, React Router, Tailwind CSS, shadcn/ui, Zustand, and TanStack Query. Follow the [folder and deployment guide](05-folder-and-file-structure-rules.md) and the [API Rulebook](06-api-rulebook.md) for repository layout, deployment, and API contracts.
+These rules apply to the React workspace in `apps/web`, the Admin app in `apps/admin`, and their shared browser code. Use React, TypeScript, Vite, React Router, Tailwind CSS, shadcn/ui, Zustand, and TanStack Query. Follow the [folder and deployment guide](05-folder-and-file-structure-rules.md) and the [API Rulebook](06-api-rulebook.md) for repository layout, deployment, and API contracts.
+
+## Mandatory shadcn/ui components
+
+- Use shadcn/ui for every platform-owned UI component in Web and Admin. Import the shared components from `packages/ui`. Add missing primitives from the official registry to that package before using them in a screen.
+- Build forms, navigation, buttons, feedback, cards, lists, overlays, and loading states from the shared catalogue. For a product-specific view such as the tracker heatmap, compose shadcn/ui controls and surfaces with semantic markup for structure. Keep browser-native and provider-owned controls where required for their function, including the official Google sign-in control. Use the shared components for their surrounding layout and feedback.
+- Apply the Dblue tokens through the shared Tailwind theme and add reusable variants in `packages/ui`. Keep the button's circular pending indicator, shaped loading skeletons, and non-disruptive background refresh states consistent across both apps.
+- During review, trace each visible control and feedback state to the shared catalogue or a documented browser or provider requirement. Replace direct platform-owned controls in features with their shared shadcn/ui equivalent.
 
 ## Check Consistency Before Implementation
 
@@ -53,7 +60,7 @@ Card or section ← subscribed query result ← TanStack Query cache ← API res
 
 | Area              | Rule                                                                                                                                                                                                                                                                                                                                |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Visual system     | Use Tailwind CSS with shared theme tokens for color, typography, spacing, focus rings, and surfaces. Build on shadcn/ui for shared primitives. Use Lucide for icons and give icon-only controls an accessible name.                                                                                                                 |
+| Visual system     | Apply the mandatory shadcn/ui component policy and shared Tailwind theme. Use Lucide for icons and give icon-only controls an accessible name. |
 | Reuse             | Follow the reuse rules below to choose the right scope for each component, hook, and interaction.                                                                                                                                                                                                                                   |
 | Constants         | Import named application constants from `packages/constants/src/constants.ts`. Use `UPPER_SNAKE_CASE` for constant names and constant-map keys, such as `SETTING_KEYS.LIST_BATCH_SIZE` and `QUERY_KEYS.RECORD_LIST`. Preserve wire names such as `nextCursor`. Read adjustable values from the API's Admin Settings read models.    |
 | Interface states  | Apply the loading standards below and provide empty, error, success, and permission states where relevant. Give users an actionable recovery path when an operation fails.                                                                                                                                                          |

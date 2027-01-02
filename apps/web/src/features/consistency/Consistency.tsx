@@ -3,7 +3,7 @@ import { Link, Route, Routes, useNavigate, useParams } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api, ApiError, type Account, type Heatmap, type Member, type Page, type Tracker, type TrackerItem, type Workspace } from '@dblue/api-client';
 import { MAX_TRACKER_NAME_LENGTH, QUERY_KEYS, TRACKER_ID } from '@dblue/constants';
-import { Alert, Button, Panel, Skeleton } from '@dblue/ui';
+import { Alert, Badge, Button, InputField, Item, Panel, Skeleton, SkeletonBlock } from '@dblue/ui';
 import { RequestQueue } from '../../app/request-queue';
 import { useWorkspace } from '../../app/workspace-store';
 
@@ -68,7 +68,7 @@ function TrackerList({ account, policy, queue }: Context) {
       {!archived && <Button onClick={() => setCreating(value => !value)}>{creating ? 'Cancel' : 'New tracker'}</Button>}
     </div>
     {creating && <form className="grid gap-4" onSubmit={event => { event.preventDefault(); create.mutate(); }}>
-      <label>Tracker name <input required maxLength={MAX_TRACKER_NAME_LENGTH} value={name} onChange={event => setName(event.target.value)} /></label>
+      <InputField label="Tracker name" required maxLength={MAX_TRACKER_NAME_LENGTH} value={name} onChange={event => setName(event.target.value)} />
       <Button type="submit" pending={create.isPending}>Create tracker</Button>
     </form>}
     {create.error && <Alert>{create.error.message}</Alert>}
@@ -76,9 +76,11 @@ function TrackerList({ account, policy, queue }: Context) {
     {list.error && <Alert>{list.error.message} <Button variant="secondary" onClick={() => { if (isFetchNextPageError) void fetchNextPage(); else void list.refetch(); }}>Retry</Button></Alert>}
     {!accessLost(list.error) && <>
       {list.isSuccess && !items.length && <p className="text-text-muted">No {archived ? 'archived' : 'active'} trackers yet.</p>}
-      <ul className="m-0 grid list-none gap-1 p-0">{items.map(item => <li key={item.id}><Link className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-1.5 aria-current:bg-selected" to={TOOL_PATH + '/' + item.id}>
-        <span>{item.name}</span><small className="text-text-muted">{item.owner ? 'Owner' : 'Member'}</small>
-      </Link></li>)}</ul>
+      <ul className="grid list-none gap-1">{items.map(item => <li key={item.id}>
+        <Item asChild className="min-h-11 justify-between aria-current:bg-selected">
+          <Link to={TOOL_PATH + '/' + item.id}><span>{item.name}</span><Badge variant="secondary">{item.owner ? 'Owner' : 'Member'}</Badge></Link>
+        </Item>
+      </li>)}</ul>
       {list.isFetchingNextPage && <Skeleton rows={2} label="Loading more trackers" />}
       {hasNextPage && <><div ref={sentinel} aria-hidden="true" /><Button variant="ghost" disabled={isFetching} onClick={() => void fetchNextPage({ cancelRefetch: false })}>Load more</Button></>}
     </>}
@@ -109,7 +111,7 @@ function TrackerDetail({ account, policy, queue }: Context) {
     mutationFn: (input: { date: string; complete: boolean }) => api('/trackers/' + id + '/check-ins/' + input.date, { method: 'PUT', body: { complete: input.complete } }),
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: heatmapKey }); },
   });
-  if (accessLost(tracker.error) || accessLost(heatmap.error) || accessLost(check.error)) return <Panel title="Tracker unavailable"><Link to={TOOL_PATH}>Return to trackers</Link></Panel>;
+  if (accessLost(tracker.error) || accessLost(heatmap.error) || accessLost(check.error)) return <Panel title="Tracker unavailable"><Button asChild variant="ghost" className="justify-self-start"><Link to={TOOL_PATH}>Return to trackers</Link></Button></Panel>;
   if (tracker.isPending) return <Panel title="Tracker"><Skeleton /></Panel>;
   if (!tracker.data) return <Alert>{tracker.error?.message ?? 'Tracker unavailable.'} <Button variant="secondary" onClick={() => void tracker.refetch()}>Retry</Button></Alert>;
   const value = tracker.data;
@@ -120,7 +122,7 @@ function TrackerDetail({ account, policy, queue }: Context) {
         event.preventDefault();
         update.mutate({ name: String(new FormData(event.currentTarget).get('name')) });
       }}>
-        <label>Tracker name <input required name="name" defaultValue={value.name} maxLength={MAX_TRACKER_NAME_LENGTH} /></label>
+        <InputField label="Tracker name" required name="name" defaultValue={value.name} maxLength={MAX_TRACKER_NAME_LENGTH} />
         <Button type="submit" pending={update.isPending && update.variables?.name !== undefined} disabled={update.isPending}>Rename</Button>
         <Button variant="secondary" pending={update.isPending && update.variables?.archived !== undefined} disabled={update.isPending} onClick={() => update.mutate({ archived: !value.archived })}>{value.archived ? 'Restore' : 'Archive'}</Button>
       </form>}
@@ -128,9 +130,9 @@ function TrackerDetail({ account, policy, queue }: Context) {
     </Panel>
     <Panel title="Your heatmap" refreshing={Boolean(heatmap.data && heatmap.isFetching)}>
       {heatmap.isPending && <div className="grid gap-4" role="status" aria-label="Loading heatmap">
-        <div className="h-[50px] w-full max-w-[320px] rounded-lg bg-skeleton" aria-hidden="true" />
-        <div className="h-[122px] bg-[radial-gradient(circle,var(--color-skeleton)_6px,transparent_7px)] bg-size-[18px_18px]" aria-hidden="true" />
-        <div className="h-9 w-full max-w-[220px] rounded-lg bg-skeleton" aria-hidden="true" />
+        <SkeletonBlock className="h-[50px] w-full max-w-[320px] rounded-lg" />
+        <SkeletonBlock className="h-[122px] bg-transparent bg-[radial-gradient(circle,var(--color-skeleton)_6px,transparent_7px)] bg-size-[18px_18px]" />
+        <SkeletonBlock className="h-9 w-full max-w-[220px] rounded-lg" />
       </div>}
       {heatmap.error && <Alert>{heatmap.error.message} <Button variant="secondary" onClick={() => void heatmap.refetch()}>Retry</Button></Alert>}
       {heatmap.data && <Calendar key={value.id} data={heatmap.data} archived={value.archived} pending={check.isPending} onChange={(date, complete) => check.mutate({ date, complete })} />}
@@ -160,12 +162,12 @@ function Roster({ id, account, archived, policy, queue }: Context & { id: string
   return <Panel title="Members" refreshing={Boolean(roster.data && roster.isFetching)}>
     {roster.isPending && <Skeleton rows={2} />}
     {roster.error && <Alert>{roster.error.message} <Button variant="secondary" onClick={() => void roster.refetch()}>Retry</Button></Alert>}
-    {!accessLost(roster.error) && <ul className="m-0 grid list-none gap-1 p-0">{roster.data?.map(member => <li key={member.id} className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-1.5 aria-current:bg-selected">
+    {!accessLost(roster.error) && <ul className="grid list-none gap-1">{roster.data?.map(member => <Item asChild key={member.id} className="min-h-11 justify-between"><li>
       <span>{member.name} <small className="text-text-muted">{member.email}</small></span>
       {member.id !== account.id && !archived && <Button variant="secondary" pending={remove.isPending && remove.variables === member.id} disabled={remove.isPending} onClick={() => remove.mutate(member.id)}>Remove</Button>}
-    </li>)}</ul>}
+    </li></Item>)}</ul>}
     {!archived && <form className="grid gap-4" onSubmit={submit}>
-      <label>Admitted account email <input value={email} onChange={event => setEmail(event.target.value)} type="email" required /></label>
+      <InputField label="Admitted account email" value={email} onChange={event => setEmail(event.target.value)} type="email" required />
       <Button type="submit" pending={add.isPending}>Add member</Button>
     </form>}
     {(add.error || remove.error) && <Alert>{(add.error ?? remove.error)?.message}</Alert>}
@@ -202,14 +204,14 @@ function Calendar({ data, archived, pending, onChange }: { data: Heatmap; archiv
     <dl className="m-0 flex flex-wrap gap-5 [&_dd]:m-0 [&_dd]:text-xl [&_dd]:font-[650] [&_dd]:tabular-nums"><div><dt>Current streak</dt><dd>{data.current}</dd></div><div><dt>Longest in 12 months</dt><dd>{data.longest}</dd></div><div><dt>Completed days</dt><dd>{data.completed}</dd></div></dl>
     <div ref={scroll} className="overflow-auto p-1.5" aria-label="Last 12 months">
       <div className="grid w-max auto-cols-[14px] grid-flow-col grid-rows-[repeat(7,14px)] gap-1" role="group" aria-label="Daily check-ins. Use arrow keys to move between dates.">
-        {days.map((date, index) => <button key={date} type="button" className="size-3.5 cursor-pointer appearance-none rounded-sm border border-border bg-muted p-0 data-[complete=true]:border-primary data-[complete=true]:bg-primary aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-focus" data-complete={completed.has(date)}
+        {days.map((date, index) => <Button key={date} variant="day" data-complete={completed.has(date)}
           tabIndex={selected === date ? 0 : -1} aria-pressed={selected === date} title={date}
           aria-label={date + (completed.has(date) ? ', complete' : ', incomplete')}
           ref={node => { buttons.current[date] = node; }}
           onKeyDown={event => handleKeys(event, index)} onClick={() => setSelection(date)} />)}
       </div>
     </div>
-    <div className="flex flex-wrap items-center gap-2"><label>Selected date <input type="date" value={selected} min={data.start} max={data.today} onChange={event => { if (days.includes(event.target.value)) setSelection(event.target.value); }} /></label><span>{completed.has(selected) ? 'Complete' : 'Incomplete'}</span>
+    <div className="flex flex-wrap items-center gap-2"><InputField label="Selected date" type="date" value={selected} min={data.start} max={data.today} onChange={event => { if (days.includes(event.target.value)) setSelection(event.target.value); }} /><Badge variant="secondary">{completed.has(selected) ? 'Complete' : 'Incomplete'}</Badge>
       {!archived && <Button pending={pending} onClick={() => onChange(selected, !completed.has(selected))}>{completed.has(selected) ? 'Undo check-in' : 'Check in'}</Button>}
     </div>
   </>;
