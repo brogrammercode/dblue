@@ -126,7 +126,7 @@ async function actor(browser: Browser, admin = false) {
     { name: 'dblue-local-session', value: session, url: WEB, httpOnly: true, sameSite: 'Lax' },
     { name: 'dblue-local-csrf', value: csrf, url: WEB, sameSite: 'Lax' },
   ]);
-  return { context, page: await context.newPage(), email };
+  return { context, page: await context.newPage(), email, name };
 }
 
 async function clickNavLink(page: import('@playwright/test').Page, name: string, container: string) {
@@ -163,6 +163,19 @@ test('two users manage per-member repeatable tasks, day modal, visibility, and m
     await confirmDialog(owner.page, 'Create tracker?', 'Create tracker');
     await expect(owner.page.getByRole('heading', { name: 'Browser consistency' })).toBeVisible();
     await expect(owner.page.getByRole('article', { name: /\(You\) heatmap/ })).toBeVisible();
+    const resize = owner.page.getByRole('separator', { name: 'Resize secondary navigation' });
+    if (await resize.isVisible()) {
+      const handle = (await resize.boundingBox())!;
+      await owner.page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+      await owner.page.mouse.down();
+      await owner.page.mouse.move(handle.x + handle.width / 2 + 30, handle.y + handle.height / 2, { steps: 5 });
+      await owner.page.mouse.up();
+      await expect(resize).toHaveAttribute('aria-valuenow', '302');
+      await resize.press('ArrowLeft');
+      await expect(resize).toHaveAttribute('aria-valuenow', '286');
+    }
+    const monthVisibility = owner.page.getByRole('group', { name: 'Month visibility' });
+    await expect(monthVisibility.getByRole('button', { name: 'Shared' })).toHaveAttribute('aria-pressed', 'true');
 
     // Add a repeatable task via the Day Modal and verify exact GitHub green + visibility toggle
     const today = new Date().toISOString().slice(0, 10);
@@ -197,8 +210,12 @@ test('two users manage per-member repeatable tasks, day modal, visibility, and m
     } finally { releaseCheck(); }
     await expect(dayDialog.getByText('1 of 2 tasks completed · 50%')).toBeVisible();
 
-    // Share this day with members
-    await dayDialog.getByRole('button', { name: 'Shared', exact: true }).click();
+    const dayVisibility = dayDialog.getByRole('group', { name: 'Day visibility' });
+    await expect(dayVisibility.getByRole('button', { name: 'Shared' })).toHaveAttribute('aria-pressed', 'true');
+    await dayVisibility.getByRole('button', { name: 'Private' }).click();
+    await confirmDialog(owner.page, 'Make this day private?', 'Make private');
+    await expect(dayVisibility.getByRole('button', { name: 'Private' })).toHaveAttribute('aria-pressed', 'true');
+    await dayVisibility.getByRole('button', { name: 'Shared' }).click();
     await confirmDialog(owner.page, 'Share this day with members?', 'Share day');
 
     // Run axe accessibility check on the tracker page with modal closed
@@ -219,6 +236,19 @@ test('two users manage per-member repeatable tasks, day modal, visibility, and m
 
     const direct = owner.page.url();
     await member.page.goto(direct);
+    const ownersSharedCard = member.page.getByRole('article', { name: `${owner.name} heatmap`, exact: true });
+    await expect(ownersSharedCard.getByRole('button', { name: new RegExp(today) })).toHaveAttribute('data-level', '2');
+    await monthVisibility.getByRole('button', { name: 'Private' }).click();
+    await confirmDialog(owner.page, 'Make this month private?', 'Make private');
+    await expect(monthVisibility.getByRole('button', { name: 'Private' })).toHaveAttribute('aria-pressed', 'true');
+    await member.page.reload();
+    await expect(member.page.getByRole('article', { name: /\(You\) heatmap/ })).toBeVisible();
+    await expect(ownersSharedCard).toHaveCount(0);
+    await monthVisibility.getByRole('button', { name: 'Shared' }).click();
+    await confirmDialog(owner.page, 'Share this month with members?', 'Share month');
+    await expect(monthVisibility.getByRole('button', { name: 'Shared' })).toHaveAttribute('aria-pressed', 'true');
+    await member.page.reload();
+    await expect(ownersSharedCard.getByRole('button', { name: new RegExp(today) })).toHaveAttribute('data-level', '2');
     await member.page.getByRole('button', { name: 'Tasks', exact: true }).click();
     const memberTasksPanel = getInspector(member.page, 'My tasks');
     await expect(memberTasksPanel.getByText(/No tasks yet/)).toBeVisible();
@@ -226,7 +256,10 @@ test('two users manage per-member repeatable tasks, day modal, visibility, and m
 
     // Cache reuse on return visit
     let revisitFetches = 0;
-    owner.page.on('request', request => { if (request.url().includes('/heatmap')) revisitFetches++; });
+    owner.page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname.endsWith('/heatmap') && !url.searchParams.has('memberId')) revisitFetches++;
+    });
     await clickNavLink(owner.page, 'All tools', 'Tool entities');
     await expect(owner.page.getByRole('heading', { name: 'All tools' })).toBeVisible();
     await owner.page.getByRole('link', { name: 'Consistency Tracker', exact: false }).last().click();

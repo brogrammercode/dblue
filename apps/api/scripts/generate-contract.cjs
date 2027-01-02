@@ -12,6 +12,7 @@ const ref = (name) => ({ $ref: '#/components/schemas/' + name });
 const nullable = (schema) => ({ ...schema, nullable: true });
 const page = (item) => obj({ items: arr(item), nextCursor: nullable(text) });
 const trackerFields = { id: text, name: text, date: text, owner: boolean };
+const visibility = { type: 'string', enum: ['private', 'members'] };
 const schemas = {
   Account: obj({ id: text, email: text, name: text, admin: boolean, avatarUrl: nullable(text) }),
   AdminAccount: obj({ id: text, email: text, name: text, admin: boolean, enabled: boolean, linked: boolean, avatarUrl: nullable(text) }),
@@ -25,7 +26,7 @@ const schemas = {
     completed: integer,
     percent: integer,
     level: { type: 'integer', enum: [0, 1, 2, 3, 4] },
-    visibility: { type: 'string', enum: ['private', 'members'] },
+    visibility,
     locked: boolean,
   }),
   Heatmap: obj({
@@ -35,6 +36,7 @@ const schemas = {
     end: text,
     timeZone: text,
     memberId: text,
+    monthVisibility: visibility,
     days: arr(text),
     cells: arr(ref('HeatmapCell')),
     completed: integer,
@@ -70,7 +72,7 @@ const schemas = {
   }),
   DayDetail: obj({
     date: text,
-    visibility: { type: 'string', enum: ['private', 'members'] },
+    visibility,
     locked: boolean,
     total: integer,
     completed: integer,
@@ -79,6 +81,7 @@ const schemas = {
     tasks: arr(ref('DayTask')),
   }),
   Member: obj({ id: text, name: text, email: text, avatarUrl: nullable(text) }),
+  HeatmapMember: obj({ id: text, name: text, avatarUrl: nullable(text) }),
   Setting: obj({ key: text, category: text, label: text, value: {}, revision: integer }),
   SecretMeta: obj({ key: text, category: text, label: text, configured: boolean, revision: integer }),
   Audit: obj({ id: text, at: text, actor: text, action: text, target: text, details: obj({ previous: {}, value: {}, configured: boolean, revision: integer }, []) }),
@@ -107,13 +110,15 @@ const definitions = [
   ['get','/trackers/{id}',200,ref('Tracker')],
   ['patch','/trackers/{id}',200,ref('Tracker'),obj({ name: text, archived: boolean },[])],
   ['get','/trackers/{id}/heatmap',200,ref('Heatmap')],
+  ['get','/trackers/{id}/heatmap/members',200,arr(ref('HeatmapMember'))],
+  ['put','/trackers/{id}/months/{month}/visibility',200,obj({ month: text, visibility }),obj({ visibility })],
   ['get','/trackers/{id}/tasks',200,arr(ref('TaskItem'))],
   ['post','/trackers/{id}/tasks',201,ref('TaskItem'),obj({ title: text, repeatable: boolean, assignedDate: text }, ['title'])],
   ['patch','/trackers/{id}/tasks/{taskId}',200,ref('TaskItem'),obj({ title: text, repeatable: boolean, effectiveDate: text }, [])],
   ['delete','/trackers/{id}/tasks/{taskId}',204],
   ['get','/trackers/{id}/days/{date}',200,ref('DayDetail')],
   ['put','/trackers/{id}/days/{date}/tasks/{taskId}',200,obj({ date: text, taskId: text, status: { type: 'string', enum: ['done', 'open', 'skipped'] } }),obj({ status: { type: 'string', enum: ['done', 'open', 'skipped'] } })],
-  ['put','/trackers/{id}/days/{date}/visibility',200,obj({ date: text, visibility: { type: 'string', enum: ['private', 'members'] } }),obj({ visibility: { type: 'string', enum: ['private', 'members'] } })],
+  ['put','/trackers/{id}/days/{date}/visibility',200,obj({ date: text, visibility }),obj({ visibility })],
   ['put','/trackers/{id}/days/{date}/complete-all',200,obj({ date: text, complete: boolean, updated: integer }),obj({ complete: boolean })],
   ['put','/trackers/{id}/check-ins/{date}',200,obj({ date: text, complete: boolean }),obj({ complete: boolean })],
   ['get','/trackers/{id}/members',200,arr(ref('Member'))],
@@ -138,6 +143,9 @@ async function run() {
       }
       if (method === 'get' && path === '/trackers/{id}/heatmap') {
         operation.parameters.push(...['month','memberId'].map(name => ({ name, in: 'query', schema: text })));
+      }
+      if (method === 'get' && path === '/trackers/{id}/heatmap/members') {
+        operation.parameters.push({ name: 'month', in: 'query', required: true, schema: text });
       }
       if (method === 'get' && path === '/trackers/{id}/days/{date}') {
         operation.parameters.push({ name: 'memberId', in: 'query', schema: text });

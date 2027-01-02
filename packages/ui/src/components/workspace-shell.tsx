@@ -1,6 +1,19 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, PanelLeft, X } from 'lucide-react';
 import { cn } from '../lib/utils';
+
+const SIDEBAR_MIN_WIDTH = 192;
+const SIDEBAR_MAX_WIDTH = 360;
+const SIDEBAR_DEFAULT_WIDTH = 272;
+const SIDEBAR_KEYBOARD_STEP = 16;
+const SIDEBAR_WIDTH_SHORTCUTS = {
+  ArrowLeft: -SIDEBAR_KEYBOARD_STEP,
+  ArrowRight: SIDEBAR_KEYBOARD_STEP,
+} as const;
+
+function clampSidebarWidth(width: number) {
+  return Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)));
+}
 
 export function WorkspaceShell({
   railLabel = 'Primary',
@@ -37,6 +50,9 @@ export function WorkspaceShell({
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
+  const sidebarId = useId();
+  const drag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -75,11 +91,13 @@ export function WorkspaceShell({
         )}
       </nav>
 
-      {/* Zone 2: Collapsible secondary contextual sidebar (272px) */}
+      {/* Zone 2: Collapsible, resizable desktop sidebar */}
       {sidebarOpen && (
         <aside
+          id={sidebarId}
           aria-label={sidebarLabel}
-          className="hidden w-[272px] shrink-0 flex-col bg-rail pr-2 pb-2.5 pl-1 md:flex"
+          className="relative hidden shrink-0 flex-col bg-rail pr-2 pb-2.5 pl-1 md:flex"
+          style={{ width: sidebarWidth }}
         >
           <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 px-2">
             {sidebarHeader}
@@ -90,6 +108,43 @@ export function WorkspaceShell({
           {sidebarFooter && (
             <div className="mt-auto shrink-0 px-2 pt-3">{sidebarFooter}</div>
           )}
+          <div
+            role="separator"
+            aria-label="Resize secondary navigation"
+            aria-orientation="vertical"
+            aria-controls={sidebarId}
+            aria-valuemin={SIDEBAR_MIN_WIDTH}
+            aria-valuemax={SIDEBAR_MAX_WIDTH}
+            aria-valuenow={sidebarWidth}
+            aria-valuetext={`${sidebarWidth} pixels`}
+            tabIndex={0}
+            className="absolute inset-y-2 right-0 z-10 w-2 touch-none cursor-col-resize select-none rounded-sm before:pointer-events-none before:absolute before:inset-y-0 before:right-0 before:w-px before:bg-border hover:before:bg-primary focus-visible:outline-2 focus-visible:outline-primary"
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0) return;
+              event.preventDefault();
+              event.currentTarget.focus();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: sidebarWidth };
+            }}
+            onPointerMove={event => {
+              const start = drag.current;
+              if (start?.pointerId === event.pointerId) {
+                setSidebarWidth(clampSidebarWidth(start.startWidth + event.clientX - start.startX));
+              }
+            }}
+            onLostPointerCapture={() => { drag.current = null; }}
+            onKeyDown={event => {
+              if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                const delta = SIDEBAR_WIDTH_SHORTCUTS[event.key];
+                setSidebarWidth(width => clampSidebarWidth(width + delta));
+              } else if (event.key === 'Home' || event.key === 'End') {
+                event.preventDefault();
+                setSidebarWidth(event.key === 'Home' ? SIDEBAR_MIN_WIDTH : SIDEBAR_MAX_WIDTH);
+              }
+            }}
+            onDoubleClick={() => setSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
+          />
         </aside>
       )}
 

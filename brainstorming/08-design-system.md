@@ -55,7 +55,7 @@ All authenticated Web and Admin screens — and every future tool or module — 
 | Zone | Width / Breakpoint | Purpose & Contract |
 | --- | --- | --- |
 | **Zone 1 · Icon Rail** | `52px`, `hidden md:flex` | Global app switcher & top-level destinations (`All tools`, enabled tools on Web; `Settings`, `Audit history`, `Access` on Admin). Top slot = destinations; bottom slot (`mt-auto`) = utility/sign-out. Icons are `size-[18px]` (`strokeWidth={1.6}`) inside `size-9 rounded-[8px]` controls. Active state: `#E8EAED` fill + `#111113` icon (no colored side stripe). |
-| **Zone 2 · Secondary Sidebar** | `272px`, `hidden md:flex` (collapsible via `PanelLeft`) | **Contextual entity browser ONLY — never "open browser tabs".** On root launchers (`/`), lists available tools. Inside a multi-record tool (e.g., Consistency Tracker), lists **that tool's entities** (e.g., active/archived trackers, projects, collections) with a `← All tools` return link, optional `Active`/`Archived` segmented toggle, collapsible `SidebarSection` header with `+` create icon, cursor pagination, and active `#E8EAED` highlight. Bottom footer slot holds the **compact `ProfileCard`** (circular `Avatar`, name, email, and `Edit profile` button opening `ProfileDialog`). |
+| **Zone 2 · Secondary Sidebar** | `272px` default, resizable `192–360px` on desktop; collapsible via `PanelLeft` | Shows contextual entities, such as tools on the launcher and trackers inside Consistency Tracker. The desktop right-edge divider is draggable. Arrow keys resize it by `16px`, Home and End go to the bounds, and double-click restores the default. The mobile drawer retains its fixed width. |
 | **Zone 3 · Primary Canvas** | `flex-1 min-w-0` | Holds the `52px` integrated top bar (`PanelLeft` toggle, active view title, and `TagChip` context chip — **no duplicate user name or `Sign out` button**, since sign-out lives in Zone 1 rail bottom and profile lives in Zone 2 footer), optional `ContextTabs` sub-header (`40px`), and left-aligned scrollable content canvas (`w-full px-4 py-5 md:px-6 md:py-6 gap-5`). |
 | **Zone 4 · Right Inspector (`SidePanel`)** | `380px`, docked `>= lg`; slide-over drawer `< lg` | **Full-height secondary view for ALL contextual create, edit, member management, and record/day inspection workflows.** Inside the white workspace sheet with `border-l border-[#EAECEE]`. Contains a `52px` header (`title`, optional `badge`/`description`, `X` close button), independently scrollable body (`p-5 gap-4`), and optional sticky footer bar (`border-t px-5 py-3.5`). Closes on `Escape`, close button, or `< lg` backdrop tap. |
 
@@ -64,8 +64,8 @@ All authenticated Web and Admin screens — and every future tool or module — 
 | Viewport | Zone 1 (Rail) | Zone 2 (Sidebar) | Zone 4 (Right Inspector) |
 | --- | --- | --- | --- |
 | `< md` (`< 768px`) | Hidden (inside drawer / top bar) | Slide-over left drawer (`280px`, `max-w-[85vw]`) | Slide-over right drawer (`380px`, `max-w-[92vw]`) |
-| `md`–`lg` (`768–1023px`) | Visible (`52px`) | Visible (`272px`, collapsible) | Slide-over right drawer (`380px`, `max-w-[92vw]`) |
-| `>= lg` (`>= 1024px`) | Visible (`52px`) | Visible (`272px`, collapsible) | Docked full-height right pane (`380px`) |
+| `md`–`lg` (`768–1023px`) | Visible (`52px`) | Visible (resizable and collapsible) | Slide-over right drawer (`380px`, `max-w-[92vw]`) |
+| `>= lg` (`>= 1024px`) | Visible (`52px`) | Visible (resizable and collapsible) | Docked full-height right pane (`380px`) |
 
 ---
 
@@ -74,7 +74,7 @@ All authenticated Web and Admin screens — and every future tool or module — 
 ### Context Tab Strip (`ContextTabs` / `ContextTab`)
 - Rendered in `WorkspaceShell`'s `subHeader` slot (`h-10`, `border-b border-[#EAECEE]`, `bg-white`, `px-3 md:px-6`).
 - **Rule:** Tabs NEVER represent "opened tool windows." Tabs represent **multi-entity scopes or sub-views inside the currently open entity**.
-  - **Default tab:** Always **`All`** (overview grid showing every member's compact card + GitHub heatmap side-by-side in a responsive 2-column grid, respecting per-day visibility locks).
+  - **Default tab:** Always **`All`**. Show the viewer's card first and the shared monthly cards of other active tracker members, including the owner, in a responsive grid.
   - **Entity/member tabs:** Individual scopes such as **`You`** (focused single-member heatmap + stats) and each member/collaborator, or status/category slices (e.g., `All`, `Open`, `Closed`).
   - **Future multi-entity tools:** Use `ContextTabs` for per-user views, per-environment views, per-project scopes, or channel views. Keep tab labels short with optional inline `count` badge.
 - Active tab uses `border-b-2 border-[#18181B] text-[#111113]`; inactive tabs use `border-transparent text-[#5E6470] hover:text-[#111113]`.
@@ -125,6 +125,7 @@ Used on **`All tools`** (`/`):
   - Level 3 (`51–75%`): `#30A14E` (`--color-heatmap-3`)
   - Level 4 (`76–100%`): `#216E39` (`--color-heatmap-4`)
 - Tiny visibility indicators: `4px` corner dot for `Shared with members`, subtle `Lock` icon on neutral `#F4F5F7` for another member's `Private` day; rich tooltip & `aria-label` show day number, date, ratio, percentage, and visibility.
+- Use the same Shared and Private group for month visibility on the viewer's card and day visibility in the day dialog. Default new choices to Shared and preserve existing private activity. A Private month hides the card from other members. A Shared month still locks Private days. Announce the current choice with `aria-pressed`.
 - Keyboard navigation: `ArrowLeft`/`ArrowRight` (±7 days), `ArrowUp`/`ArrowDown` (±1 day), `Home`/`End` (month bounds).
 - **Click any day** → opens the consistent **`Dialog` Day Modal** (`max-w-[520px]`, `rounded-[20px]`) with exact green progress bar, **per-day visibility toggle** (`Private` / `Shared`), bulk `Complete all` / `Reset day`, day checklist (repeatable tasks on top with `Repeated` badge, completed items greyed out with line-through, per-day `Skip day` on repeatable tasks), and inline `Add task` form (adds unchecked for that day). All mutations require `ConfirmDialog`.
 - **Zone 4 `SidePanel` (`My tasks` & `Day details`):** Full per-member task manager (repeatable tasks first with `Repeated` badge, `Turn off repeat` / `Make repeatable` toggle keeping prior days and checked entries intact, assigned/completed dates, delete via `ConfirmDialog`), and day task status breakdown synced with the active day.

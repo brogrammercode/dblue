@@ -71,3 +71,8 @@ Generated OpenAPI and TypeScript files matched byte for byte after regeneration.
 **DBL-TC-005 — Production schema:** The owner's direct Neon connection had neither app schema nor migration history. dbmate 2.28.0 applied `20270101090000` and verification confirmed the migration record, 13 default settings, the tracker table, and an open first-admin setup. The deployed API returned HTTP 200 for `/api/v1/health` and `/api/v1/bootstrap`, with `setupAvailable: true`. Hosted Web and Admin sign-in remain unverified.
 
 **DBL-TC-005 — Admin routing:** The released Web `/api/v1/bootstrap` returned 200, while Admin `/api/v1/me` returned Vercel `NOT_FOUND`. The Admin rewrite matches only `admindblue.vercel.app` and preserves the `/api/` path when forwarding to the production API. The Admin build passed and included the favicon. Live Admin routing remains pending release.
+## DBL-TC-013 · Tracker sharing and desktop sidebar
+
+- `TRACKER-VISIBILITY-01-r1` passed workspace build, lint, typecheck, 4 unit tests, and 9 PostgreSQL integration tests.
+- All 12 browser cases passed across Chrome, Edge, and the compact touch viewport. The two-account case verified the owner's card in the member's All view, month privacy through independent reloads, the Shared default, manual Private selection, and green heatmap colors. Desktop cases also verified pointer and keyboard resizing. The suite included automated accessibility checks.
+- Migration `20270102160000` applied to the development and isolated test databases. Production Neon verified the migration ledger, month settings table, and both legacy-safe activity columns before release.

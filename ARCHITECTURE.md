@@ -10,3 +10,6 @@
 | DBL-DEC-004 · Shared auth layout and Admin setup at `/sign-in` | AUTH-UI-01 G2 approved by the repository owner. See [DBL-REQ-012](MASTER_PLAN.md#authentication-ui-refresh). |
 
 See the [approved G2 decision](brainstorming/16-g2-architecture-proposal.md), [approved G3 scope](brainstorming/17-g3-implementation-plan-draft.md), and [Dblue design system](brainstorming/08-design-system.md). Runtime implementation evidence belongs in TEST_REPORT.md.
+## Tracker sharing
+
+Decision `TRACKER-VISIBILITY-01`, approved by the owner on 2027-01-02. A tracker-scoped display roster exposes member IDs, names, and avatars to active members. The owner-only roster retains emails for management. A membership-scoped month table stores explicit choices. Heatmap and day reads enforce month and day visibility before responding to other members. Existing implicitly private activity retains its privacy. New choices default to Shared. Storing a separate month preference preserves day choices across month toggles. Release requires the additive PostgreSQL migration first. Prefer a forward API fix during recovery. Before restoring an API that lacks month enforcement, suspend tracker access to protect saved Private months, and retain the migration and its data.

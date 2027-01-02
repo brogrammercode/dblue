@@ -27,6 +27,7 @@ import {
   type DayTask,
   type Heatmap,
   type HeatmapCell,
+  type HeatmapMember,
   type Member,
   type Page,
   type TaskItem,
@@ -98,6 +99,7 @@ type PendingConfirm =
   | { kind: 'deleteTask'; task: { id: string; title: string } }
   | { kind: 'dayTaskStatus'; date: string; task: DayTask; status: 'done' | 'open' | 'skipped' }
   | { kind: 'dayVisibility'; date: string; visibility: 'private' | 'members' }
+  | { kind: 'monthVisibility'; month: string; visibility: Heatmap['monthVisibility'] }
   | { kind: 'completeAll'; date: string; complete: boolean };
 
 function formatDayHeading(iso: string) {
@@ -530,7 +532,7 @@ function TrackerDetail({
   const heatmap = useQuery({
     queryKey: heatmapKey,
     enabled: Boolean(id),
-    staleTime: policy.trackerStaleMs,
+    staleTime: viewingSelf ? policy.trackerStaleMs : 0,
     gcTime: policy.retentionMs,
     queryFn: ({ signal }) => {
       const qs = new URLSearchParams({ month });
@@ -553,6 +555,16 @@ function TrackerDetail({
     staleTime: policy.trackerStaleMs,
     gcTime: policy.retentionMs,
     queryFn: ({ signal }) => queue.run(() => api<Member[]>('/trackers/' + id + '/members', { signal }), signal),
+  });
+
+  const heatmapRoster = useQuery({
+    queryKey: [...membersKey, QUERY_KEYS.HEATMAP, month],
+    enabled: Boolean(id && tracker.data),
+    gcTime: policy.retentionMs,
+    queryFn: ({ signal }) => {
+      const qs = new URLSearchParams({ month });
+      return queue.run(() => api<HeatmapMember[]>(`/trackers/${id}/heatmap/members?${qs}`, { signal }), signal, 2);
+    },
   });
 
   const activeDayDate = modalDate ?? (panel.kind === 'day' ? panel.date : null);
@@ -744,6 +756,20 @@ function TrackerDetail({
     onError: (error: Error) => { setPendingConfirm(null); toast.error(error.message); },
   });
 
+  const setMonthVisibility = useMutation({
+    mutationFn: (input: { month: string; visibility: Heatmap['monthVisibility'] }) =>
+      api(`/trackers/${id}/months/${input.month}/visibility`, {
+        method: 'PUT',
+        body: { visibility: input.visibility },
+      }),
+    onSuccess: async (_, input) => {
+      setPendingConfirm(null);
+      toast.success(input.visibility === 'members' ? 'Month shared with members' : 'Month set to private');
+      await invalidateTrackerData();
+    },
+    onError: (error: Error) => { setPendingConfirm(null); toast.error(error.message); },
+  });
+
   const completeAll = useMutation({
     mutationFn: (input: { date: string; complete: boolean }) =>
       api(`/trackers/${id}/days/${input.date}/complete-all`, {
@@ -775,8 +801,9 @@ function TrackerDetail({
 
   const value = tracker.data;
   const members = useMemo(() => roster.data ?? [], [roster.data]);
-  const otherMembers = useMemo(() => members.filter(member => member.id !== account.id), [account.id, members]);
+  const otherMembers = useMemo(() => heatmapRoster.data ?? [], [heatmapRoster.data]);
   const selectedMember = useMemo(() => otherMembers.find(member => member.id === scopeTab), [otherMembers, scopeTab]);
+  const managedMember = members.find(member => member.id === scopeTab);
   const modalMember = useMemo(() => otherMembers.find(member => member.id === modalEffectiveMemberId), [modalEffectiveMemberId, otherMembers]);
   const taskItems = useMemo(() => tasks.data ?? [], [tasks.data]);
   const todayIso = heatmap.data?.today ?? new Date().toISOString().slice(0, 10);
@@ -786,8 +813,7 @@ function TrackerDetail({
   const memberHeatmaps = useQueries({
     queries: otherMembers.map(member => ({
       queryKey: [QUERY_KEYS.HEATMAP, account.id, id, month, member.id],
-      enabled: Boolean(id && isOwner && viewingAll),
-      staleTime: policy.trackerStaleMs,
+      enabled: Boolean(id && viewingAll && !heatmapRoster.isError),
       gcTime: policy.retentionMs,
       queryFn: ({ signal }: { signal: AbortSignal }) => {
         const qs = new URLSearchParams({ month, memberId: member.id });
@@ -795,6 +821,12 @@ function TrackerDetail({
       },
     })),
   });
+
+  useEffect(() => {
+    if (!viewingSelf && heatmapRoster.isSuccess && !selectedMember) {
+      setScopeTab('all');
+    }
+  }, [heatmapRoster.isSuccess, selectedMember, viewingSelf]);
 
   const openDayModal = useCallback((date: string, memberId?: string) => {
     setSelectedDate(date);
@@ -808,13 +840,13 @@ function TrackerDetail({
     <ContextTabs label="Tracker views">
       <ContextTab active={scopeTab === 'all'} onClick={() => setScopeTab('all')}>All</ContextTab>
       <ContextTab active={scopeTab === 'you'} onClick={() => setScopeTab('you')}>You</ContextTab>
-      {isOwner && otherMembers.map(member => (
+      {otherMembers.map(member => (
         <ContextTab key={member.id} active={scopeTab === member.id} onClick={() => setScopeTab(member.id)}>
           {member.name}
         </ContextTab>
       ))}
     </ContextTabs>
-  ) : null, [isOwner, otherMembers, scopeTab, value]);
+  ) : null, [otherMembers, scopeTab, value]);
 
   const { isPending: isUpdating, variables: updateVars } = update;
   const { isPending: isAddingMember } = addMember;
@@ -828,7 +860,7 @@ function TrackerDetail({
 
   const anyMutating =
     isUpdating || isAddingMember || isRemovingMember || isCreatingTask || isEditingTask ||
-    isDeletingTask || isSettingDayTask || isSettingVisibility || isCompletingAll;
+    isDeletingTask || isSettingDayTask || isSettingVisibility || setMonthVisibility.isPending || isCompletingAll;
 
   const inspectorNode = useMemo(() => {
     if (createInspector) return createInspector;
@@ -1208,7 +1240,7 @@ function TrackerDetail({
     });
   }, [closePanel, inspectorLabel, inspectorNode, setSlots, subHeaderNode, value?.name]);
 
-  if (accessLost(tracker.error) || accessLost(heatmap.error)) {
+  if (accessLost(tracker.error) || (viewingSelf && accessLost(heatmap.error))) {
     return (
       <Panel title="Tracker unavailable">
         <Button asChild variant="ghost" className="justify-self-start">
@@ -1332,18 +1364,17 @@ function TrackerDetail({
       {selectedMember && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border bg-surface px-4 py-3">
           <div className="inline-flex items-center gap-3">
-            <Avatar src={selectedMember.avatarUrl} name={selectedMember.name || selectedMember.email} size="lg" />
+            <Avatar src={selectedMember.avatarUrl} name={selectedMember.name} size="lg" />
             <div className="grid gap-0.5">
               <span className="text-[13.5px] font-medium text-text">{selectedMember.name}</span>
-              <span className="text-[12px] text-text-muted">{selectedMember.email}</span>
             </div>
           </div>
-          {!value.archived && (
+          {isOwner && managedMember && !value.archived && (
             <Button
               variant="secondary"
               className="h-8 min-h-8 px-2.5 text-[12.5px]"
               pending={isRemovingMember && removingMemberId === selectedMember.id}
-              onClick={() => setPendingConfirm({ kind: 'removeMember', member: selectedMember })}
+              onClick={() => setPendingConfirm({ kind: 'removeMember', member: managedMember })}
             >
               Remove
             </Button>
@@ -1352,7 +1383,7 @@ function TrackerDetail({
       )}
 
       {/* 4-tile monthly KPI strip */}
-      {heatmap.data && (
+      {heatmap.data && !accessLost(heatmap.error) && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <CompactCard>
             <div className="text-[12px] font-medium text-text-muted">Completion rate</div>
@@ -1484,6 +1515,10 @@ function TrackerDetail({
                       {heatmap.data.completedTasks}/{heatmap.data.totalTasks} tasks · {heatmap.data.perfectDays} perfect
                     </span>
                     <div className="flex items-center gap-1.5">
+                      {!value.archived && (
+                        <VisibilityControl label="Month visibility" value={heatmap.data.monthVisibility}
+                          onChange={visibility => setPendingConfirm({ kind: 'monthVisibility', month, visibility })} />
+                      )}
                       <Button
                         variant="ghost"
                         className="h-7 min-h-7 rounded-[7px] px-2 py-0 text-[12px]"
@@ -1497,9 +1532,15 @@ function TrackerDetail({
               )}
             </article>
 
-            {/* Other active member cards (owners see all active members) */}
-            {isOwner && otherMembers.map((member, index) => {
+            {heatmapRoster.isPending && <SkeletonBlock className="h-[230px] w-full rounded-lg" />}
+            {heatmapRoster.isError && !accessLost(heatmapRoster.error) && (
+              <Button variant="secondary" className="justify-self-start" onClick={() => void heatmapRoster.refetch()}>
+                Retry loading shared cards
+              </Button>
+            )}
+            {!heatmapRoster.isError && otherMembers.map((member, index) => {
               const memberQuery = memberHeatmaps[index];
+              if (accessLost(memberQuery?.error ?? null)) return null;
               const mData = memberQuery?.data;
               const sharedCount = mData?.cells.filter(c => !c.locked).length ?? 0;
               return (
@@ -1510,10 +1551,9 @@ function TrackerDetail({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <Avatar src={member.avatarUrl} name={member.name || member.email} size="md" />
+                      <Avatar src={member.avatarUrl} name={member.name} size="md" />
                       <div className="grid min-w-0">
                         <h2 className="truncate text-[13.5px]/5 font-semibold text-text">{member.name}</h2>
-                        <span className="truncate text-[12px]/4 text-text-muted">{member.email}</span>
                       </div>
                     </div>
                     {mData && (
@@ -1571,7 +1611,12 @@ function TrackerDetail({
               Retry loading heatmap
             </Button>
           )}
-          {heatmap.data && (
+          {!viewingSelf && accessLost(heatmap.error) && <p className="text-sm text-text-muted">This heatmap is unavailable for the selected month.</p>}
+          {viewingSelf && !value.archived && heatmap.data && (
+            <VisibilityControl label="Month visibility" value={heatmap.data.monthVisibility}
+              onChange={visibility => setPendingConfirm({ kind: 'monthVisibility', month, visibility })} />
+          )}
+          {heatmap.data && !accessLost(heatmap.error) && (
             <MonthlyCalendar
               data={heatmap.data}
               month={month}
@@ -1622,40 +1667,8 @@ function TrackerDetail({
             {/* Per-day visibility + quick bulk actions */}
             {modalViewingSelf && !value.archived && modalDate <= todayIso && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex rounded-[8px] border border-border bg-muted/60 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (activeModalData.visibility !== 'private') {
-                        setPendingConfirm({ kind: 'dayVisibility', date: modalDate, visibility: 'private' });
-                      }
-                    }}
-                    className={
-                      activeModalData.visibility === 'private'
-                        ? 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] bg-surface px-2.5 text-[12px] font-medium text-text shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
-                        : 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium text-text-muted hover:text-text'
-                    }
-                  >
-                    <Lock className="size-3" aria-hidden="true" />
-                    Private
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (activeModalData.visibility !== 'members') {
-                        setPendingConfirm({ kind: 'dayVisibility', date: modalDate, visibility: 'members' });
-                      }
-                    }}
-                    className={
-                      activeModalData.visibility === 'members'
-                        ? 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] bg-surface px-2.5 text-[12px] font-medium text-text shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
-                        : 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium text-text-muted hover:text-text'
-                    }
-                  >
-                    <Eye className="size-3" aria-hidden="true" />
-                    Shared
-                  </button>
-                </div>
+                <VisibilityControl label="Day visibility" value={activeModalData.visibility}
+                  onChange={visibility => setPendingConfirm({ kind: 'dayVisibility', date: modalDate, visibility })} />
 
                 {activeModalTasks.length > 0 && (
                   <div className="flex items-center gap-1.5">
@@ -1828,7 +1841,9 @@ function TrackerDetail({
                           ? (pendingConfirm.status === 'done' ? 'Mark task complete?' : pendingConfirm.status === 'skipped' ? 'Remove for this day only?' : 'Uncheck task?')
                           : pendingConfirm?.kind === 'dayVisibility'
                             ? (pendingConfirm.visibility === 'members' ? 'Share this day with members?' : 'Make this day private?')
-                            : pendingConfirm?.kind === 'completeAll'
+                            : pendingConfirm?.kind === 'monthVisibility'
+                              ? (pendingConfirm.visibility === 'members' ? 'Share this month with members?' : 'Make this month private?')
+                              : pendingConfirm?.kind === 'completeAll'
                               ? (pendingConfirm.complete ? 'Complete all tasks?' : 'Reset day?')
                               : ''
         }
@@ -1861,6 +1876,10 @@ function TrackerDetail({
             pendingConfirm.visibility === 'members'
               ? <>Share your task progress for <strong className="font-mono text-[12.5px]">{pendingConfirm.date}</strong> with tracker members?</>
               : <>Hide your task progress for <strong className="font-mono text-[12.5px]">{pendingConfirm.date}</strong> from other members?</>
+          ) : pendingConfirm?.kind === 'monthVisibility' ? (
+            pendingConfirm.visibility === 'members'
+              ? <>Show your card for <strong>{formatMonthHeading(pendingConfirm.month)}</strong> to tracker members? Private days stay hidden.</>
+              : <>Hide your heatmap and day details for <strong>{formatMonthHeading(pendingConfirm.month)}</strong> from other members?</>
           ) : pendingConfirm?.kind === 'completeAll' ? (
             pendingConfirm.complete
               ? <>Mark every active task complete for <strong className="font-mono text-[12.5px]">{pendingConfirm.date}</strong>?</>
@@ -1880,7 +1899,9 @@ function TrackerDetail({
                           ? (pendingConfirm.status === 'done' ? 'Mark complete' : pendingConfirm.status === 'skipped' ? 'Skip day' : 'Uncheck')
                           : pendingConfirm?.kind === 'dayVisibility'
                             ? (pendingConfirm.visibility === 'members' ? 'Share day' : 'Make private')
-                            : pendingConfirm?.kind === 'completeAll'
+                            : pendingConfirm?.kind === 'monthVisibility'
+                              ? (pendingConfirm.visibility === 'members' ? 'Share month' : 'Make private')
+                              : pendingConfirm?.kind === 'completeAll'
                               ? (pendingConfirm.complete ? 'Complete all' : 'Reset day')
                               : 'Confirm'
         }
@@ -1900,12 +1921,39 @@ function TrackerDetail({
             setDayTask.mutate({ date: pendingConfirm.date, taskId: pendingConfirm.task.id, status: pendingConfirm.status });
           } else if (pendingConfirm.kind === 'dayVisibility') {
             setVisibility.mutate({ date: pendingConfirm.date, visibility: pendingConfirm.visibility });
+          } else if (pendingConfirm.kind === 'monthVisibility') {
+            setMonthVisibility.mutate({ month: pendingConfirm.month, visibility: pendingConfirm.visibility });
           } else if (pendingConfirm.kind === 'completeAll') {
             completeAll.mutate({ date: pendingConfirm.date, complete: pendingConfirm.complete });
           }
         }}
       />
     </>
+  );
+}
+
+function VisibilityControl({ label, value, onChange }: {
+  label: string;
+  value: Heatmap['monthVisibility'];
+  onChange: (visibility: Heatmap['monthVisibility']) => void;
+}) {
+  return (
+    <div className="flex w-fit flex-wrap items-center gap-1.5">
+      <span className="text-[12px] text-text-muted">{label}</span>
+      <div role="group" aria-label={label} className="inline-flex rounded-[8px] border border-border bg-muted/60 p-0.5">
+        {([
+          { value: 'members', label: 'Shared', icon: Eye },
+          { value: 'private', label: 'Private', icon: Lock },
+        ] as const).map(option => (
+          <Button key={option.value} variant="ghost" aria-pressed={value === option.value}
+            className="h-7 min-h-7 gap-1.5 rounded-[6px] px-2.5 py-0 text-[12px] font-medium aria-pressed:bg-surface aria-pressed:text-text aria-pressed:shadow-sm"
+            onClick={() => { if (value !== option.value) onChange(option.value); }}>
+            <option.icon className="size-3" aria-hidden="true" />
+            {option.label}
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }
 

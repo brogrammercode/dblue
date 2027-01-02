@@ -1,5 +1,7 @@
 # Handoff
 
+- `TRACKER-VISIBILITY-01-r1` passed G2 and G3 in autonomous mode. The API and Web changes are implemented alongside the shared desktop navigation divider. Migration `20270102160000` was applied and verified on local, test and production Neon databases. See the [execution plan](MASTER_PLAN.md#tracker-card-sharing).
+
 - The custom Google redirect flow was already implemented on the current branch. Keep the existing database-backed credential configuration described below. The logo and heatmap follow-up replaces the shared brand mark and browser icons, and uses explicit heatmap color classes in cells, progress, and legends.
 
 - **Database-only configuration (2027-01-02):** Per owner policy, `DATABASE_URL` is the only required API env var. Provider credentials (`GOOGLE_CLIENT_SECRET`, `INITIAL_ADMIN_SETUP_TOKEN`) live in the dedicated write-only `platform.secrets` table (`GET /admin/secrets` returns metadata only; `PUT /admin/secrets/:key` stores values with revision checks and redacted `secret.update` audit rows). First-time setup accepts `clientSecret` and validates `setupToken` against `platform.secrets`, then atomically persists `GOOGLE_CLIENT_SECRET` and deletes `INITIAL_ADMIN_SETUP_TOKEN`. Migration `20270102120000_platform_secrets.sql` must be applied to production Neon (and `GOOGLE_CLIENT_SECRET` inserted into `platform.secrets`) before deploying this change. **Accepted tradeoff:** without a KMS or key env var, DB/backup readers can read `platform.secrets.value`.

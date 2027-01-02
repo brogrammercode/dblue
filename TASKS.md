@@ -18,5 +18,8 @@
 | DBL-T-014 | Auth regression verification | DBL-T-013 | VERIFIED locally | DBL-TC-008 records 12 passing browser cases, accessibility checks, and static verification. |
 | DBL-T-015 | Global button styling and server-side Google OIDC | CUSTOM-GOOGLE-01 G2–G3 | VERIFIED locally | DBL-TC-009 records migration, contract generation, builds, typecheck, lint, unit (3/3), integration (6/6), Playwright (12/12 across Chrome, Edge, compact), and visual screenshot verification. Live Google login awaits `GOOGLE_CLIENT_SECRET` and callback URL registration. |
 | DBL-T-016 | Database-only provider credentials (`platform.secrets`) | Owner policy 2027-01-02 | VERIFIED locally | DBL-TC-011 records migration `20270102120000`, write-only `GET /admin/secrets` & `PUT /admin/secrets/:key`, Admin UI panel, builds, contract generation, typecheck, lint, unit (3/3), integration (7/7), and Playwright (12/12 across Chrome, Edge, compact). |
+| DBL-T-017 | Tracker visibility migration and API | TRACKER-VISIBILITY-01-r1 G3 | VERIFIED locally | Migration, member authorization, contract and privacy tests |
+| DBL-T-018 | All cards, visibility controls and sidebar resizing | DBL-T-017 | VERIFIED locally | DBL-TC-013 browser and accessibility coverage |
+| DBL-T-019 | Verify and release tracker visibility | DBL-T-018 | In progress | Neon migration verified, release checks in progress |
 
 The [approved implementation plan](brainstorming/17-g3-implementation-plan-draft.md) defines scope and phase gates. The tracker API and frontend were verified using the approved identity contract and synthetic sessions so their independent checks could advance while live provider access remained pending. [Test evidence](TEST_REPORT.md)

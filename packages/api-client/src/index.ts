@@ -14,6 +14,7 @@ export type TaskItem = Schema['TaskItem'];
 export type DayTask = Schema['DayTask'];
 export type DayDetail = Schema['DayDetail'];
 export type Member = Schema['Member'];
+export type HeatmapMember = Schema['HeatmapMember'];
 export type Setting = Schema['Setting'];
 export type SecretMeta = Schema['SecretMeta'];
 export type Audit = Schema['Audit'];
