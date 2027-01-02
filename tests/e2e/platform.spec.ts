@@ -22,6 +22,57 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => await database?.end());
 
+test('Google button opts into FedCM and sends the credential from each app', async ({ page }) => {
+  const clientId = 'synthetic-web-client.apps.googleusercontent.com';
+  const setupToken = 'test-only-setup-token-that-is-long-enough';
+  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.google = { accounts: { id: {
+      initialize(options) { this.options = options; },
+      renderButton(container, options) {
+        const button = document.createElement('button');
+        button.textContent = 'Continue as test account';
+        button.dataset.fedcm = String(this.options.use_fedcm_for_button);
+        button.dataset.nonce = this.options.nonce;
+        button.dataset.width = String(options.width);
+        button.onclick = () => this.options.callback({ credential: 'synthetic-google-credential' });
+        container.append(button);
+      }
+    } } };`,
+  }));
+  await page.route('**/api/v1/bootstrap', route => {
+    const setupAvailable = new URL(route.request().url()).origin === ADMIN;
+    return route.fulfill({ json: { googleClientId: setupAvailable ? null : clientId, setupAvailable } });
+  });
+  await page.route('**/api/v1/auth/challenge', route => route.fulfill({ json: { nonce: 'test-nonce' } }));
+  await page.route(/\/api\/v1\/(auth\/google|setup\/complete)$/, route => route.fulfill({ status: 400, json: {} }));
+
+  for (const origin of [WEB, ADMIN]) {
+    const setup = origin === ADMIN;
+    await page.goto(origin + (setup ? '/manage/setup' : '/sign-in'));
+    if (setup) {
+      await page.getByLabel('Google client ID').fill(clientId);
+      await page.getByLabel('Allowed origins, separated by commas').fill(ADMIN + ', ' + WEB);
+      await page.getByLabel('One-time setup secret').fill(setupToken);
+      await page.getByRole('button', { name: 'Continue to Google' }).click();
+      await page.getByRole('button', { name: 'Change setup details' }).click();
+      await expect(page.getByLabel('Google client ID')).toHaveValue(clientId);
+      await expect(page.getByLabel('One-time setup secret')).toHaveValue('');
+      await page.getByLabel('One-time setup secret').fill(setupToken);
+      await page.getByRole('button', { name: 'Continue to Google' }).click();
+    }
+
+    const button = page.getByRole('button', { name: 'Continue as test account' });
+    await expect(button).toHaveAttribute('data-fedcm', 'true');
+    await expect(button).toHaveAttribute('data-nonce', 'test-nonce');
+    await expect(button).toHaveAttribute('data-width', '240');
+    const endpoint = origin + '/api/v1/' + (setup ? 'setup/complete' : 'auth/google');
+    const [request] = await Promise.all([page.waitForRequest(endpoint), button.click()]);
+    expect(request.postDataJSON()).toMatchObject({ credential: 'synthetic-google-credential' });
+    if (setup) expect(request.postDataJSON()).toMatchObject({ clientId, origins: [ADMIN, WEB], setupToken });
+  }
+});
+
 async function actor(browser: Browser, admin = false) {
   const name = 'Fixture ' + randomBytes(6).toString('hex');
   const email = name.replace(' ', '-').toLowerCase() + '@example.invalid';
