@@ -13,8 +13,8 @@ const nullable = (schema) => ({ ...schema, nullable: true });
 const page = (item) => obj({ items: arr(item), nextCursor: nullable(text) });
 const trackerFields = { id: text, name: text, date: text, owner: boolean };
 const schemas = {
-  Account: obj({ id: text, email: text, name: text, admin: boolean }),
-  AdminAccount: obj({ id: text, email: text, name: text, admin: boolean, enabled: boolean, linked: boolean }),
+  Account: obj({ id: text, email: text, name: text, admin: boolean, avatarUrl: nullable(text) }),
+  AdminAccount: obj({ id: text, email: text, name: text, admin: boolean, enabled: boolean, linked: boolean, avatarUrl: nullable(text) }),
   Bootstrap: obj({ googleClientId: nullable(text), setupAvailable: boolean }),
   Workspace: obj({ enabledTools: arr(text), batchSize: integer, concurrency: integer, workspaceStaleMs: integer, trackerStaleMs: integer, retentionMs: integer }),
   TrackerItem: obj({ ...trackerFields, status: { type: 'string', enum: ['active', 'archived'] } }, []),
@@ -78,7 +78,7 @@ const schemas = {
     level: { type: 'integer', enum: [0, 1, 2, 3, 4] },
     tasks: arr(ref('DayTask')),
   }),
-  Member: obj({ id: text, name: text, email: text }),
+  Member: obj({ id: text, name: text, email: text, avatarUrl: nullable(text) }),
   Setting: obj({ key: text, category: text, label: text, value: {}, revision: integer }),
   SecretMeta: obj({ key: text, category: text, label: text, configured: boolean, revision: integer }),
   Audit: obj({ id: text, at: text, actor: text, action: text, target: text, details: obj({ previous: {}, value: {}, configured: boolean, revision: integer }, []) }),
@@ -92,6 +92,7 @@ const definitions = [
   ['post','/auth/google/start',200,obj({ authorizationUrl: text }),obj({}),true],
   ['get','/auth/google/callback',303,null,null,true],
   ['get','/me',200,ref('Account')],
+  ['patch','/me',200,ref('Account'),obj({ name: text, avatarUrl: nullable(text) },[])],
   ['post','/auth/logout',204],
   ['get','/me/workspace',200,ref('Workspace')],
   ['get','/admin/settings',200,arr(ref('Setting'))],

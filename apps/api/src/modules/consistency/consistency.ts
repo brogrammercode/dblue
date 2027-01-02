@@ -185,7 +185,7 @@ export class TrackerService {
   async members(actor: string, id: string) {
     await this.lookup(actor, id, undefined, true);
     const { rows } = await this.db.query(
-      'SELECT a.id,a.display_name AS name,a.email FROM consistency.memberships m JOIN platform.accounts a ON a.id=m.account_id WHERE m.tracker_id=$1 AND m.active ORDER BY a.display_name,a.id',
+      'SELECT a.id,a.display_name AS name,a.email,a.avatar_url AS "avatarUrl" FROM consistency.memberships m JOIN platform.accounts a ON a.id=m.account_id WHERE m.tracker_id=$1 AND m.active ORDER BY a.display_name,a.id',
       [id],
     );
     return rows;

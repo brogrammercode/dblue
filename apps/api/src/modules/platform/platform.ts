@@ -34,8 +34,9 @@ class PlatformService {
       admin: boolean;
       enabled: boolean;
       linked: boolean;
+      avatarUrl: string | null;
     }>(
-      `SELECT id, email, display_name AS name, is_admin AS admin, enabled, (google_sub IS NOT NULL) AS linked
+      `SELECT id, email, display_name AS name, is_admin AS admin, enabled, (google_sub IS NOT NULL) AS linked, avatar_url AS "avatarUrl"
        FROM platform.accounts
        ORDER BY is_admin DESC, email ASC`,
     );

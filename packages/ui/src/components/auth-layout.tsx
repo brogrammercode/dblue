@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BrandMark } from './brand-mark';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from './card';
 
 export function AuthLayout({ brand, title, description, footer, children }: {
@@ -15,7 +16,7 @@ export function AuthLayout({ brand, title, description, footer, children }: {
     <Card className="w-full max-w-[436px] gap-0 overflow-hidden rounded-[16px] border border-border bg-surface p-0 shadow-[0_1px_3px_rgba(0,0,0,0.03),0_12px_32px_-16px_rgba(0,0,0,0.09)] ring-0">
       <CardHeader className="justify-items-center gap-2 px-6 pt-7 pb-5 text-center sm:px-7">
         <div className="mb-1 inline-flex items-center gap-2 rounded-[8px] border border-border bg-surface px-2.5 py-1.5 text-[13px]/4 font-medium text-text shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <span aria-hidden="true" className="size-2.5 rotate-45 rounded-[2px] border-[1.75px] border-current" />
+          <BrandMark />
           <span>{brand}</span>
         </div>
         <h1 className="text-[18px]/6 font-semibold tracking-[-0.02em] text-text">{title}</h1>

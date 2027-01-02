@@ -2,20 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, PanelLeft, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 
-export function BrandMark({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'inline-grid size-5 shrink-0 place-items-center rounded-[6px] border border-border bg-surface text-text shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
-        className,
-      )}
-    >
-      <span className="size-2 rotate-45 rounded-[1.5px] border-[1.75px] border-current" />
-    </span>
-  );
-}
-
 export function WorkspaceShell({
   railLabel = 'Primary',
   rail,

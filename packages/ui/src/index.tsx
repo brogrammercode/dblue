@@ -10,7 +10,9 @@ import { Spinner } from './components/spinner';
 import { cn } from './lib/utils';
 
 export { Badge } from './components/badge';
+export { Avatar, ProfileCard, ProfileDialog } from './components/avatar';
 export { AuthLayout } from './components/auth-layout';
+export { BrandMark } from './components/brand-mark';
 export { Dialog } from './components/dialog';
 export { ConfirmDialog } from './components/confirm-dialog';
 export {
@@ -32,7 +34,6 @@ export {
   type ToastAction,
 } from './components/toast';
 export {
-  BrandMark,
   CompactCard,
   ContextTab,
   ContextTabs,

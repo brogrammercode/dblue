@@ -1,5 +1,7 @@
 # Handoff
 
+- The custom Google redirect flow was already implemented on the current branch. Keep the existing database-backed credential configuration described below. The logo and heatmap follow-up replaces the shared brand mark and browser icons, and uses explicit heatmap color classes in cells, progress, and legends.
+
 - **Database-only configuration (2027-01-02):** Per owner policy, `DATABASE_URL` is the only required API env var. Provider credentials (`GOOGLE_CLIENT_SECRET`, `INITIAL_ADMIN_SETUP_TOKEN`) live in the dedicated write-only `platform.secrets` table (`GET /admin/secrets` returns metadata only; `PUT /admin/secrets/:key` stores values with revision checks and redacted `secret.update` audit rows). First-time setup accepts `clientSecret` and validates `setupToken` against `platform.secrets`, then atomically persists `GOOGLE_CLIENT_SECRET` and deletes `INITIAL_ADMIN_SETUP_TOKEN`. Migration `20270102120000_platform_secrets.sql` must be applied to production Neon (and `GOOGLE_CLIENT_SECRET` inserted into `platform.secrets`) before deploying this change. **Accepted tradeoff:** without a KMS or key env var, DB/backup readers can read `platform.secrets.value`.
 
 - Persistent Windows local development is active for this checkout. `scripts/local-dev.ps1` manages the background task. Web is on 5173, Admin on 5174, and API on 3000. Verified stop/start, loopback listeners, health and bootstrap, and API watch recompilation. Stop the task before Playwright and restart it afterward. See [local development](README.md#persistent-development-on-windows).

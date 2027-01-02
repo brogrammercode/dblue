@@ -193,6 +193,7 @@ describe('platform over HTTP and PostgreSQL', () => {
       (async () => new google.LoginTicket('', {
         iss: 'https://accounts.google.com', aud: clientId, sub: nextSub, iat: 0, exp: 0,
         email: nextEmail, email_verified: true, nonce: nextNonce,
+        picture: 'https://lh3.googleusercontent.com/a/synthetic-avatar',
       })) as typeof google.OAuth2Client.prototype.verifyIdToken,
     );
     const originalSettings = await db.query<{ key: string; value: unknown }>("SELECT key,value FROM platform.settings WHERE key IN ('GOOGLE_CLIENT_ID','APPROVED_ORIGINS')");
@@ -238,6 +239,7 @@ describe('platform over HTTP and PostgreSQL', () => {
       expect(setupCb.headers.location).toBe('/manage/settings');
       const session = await browser.get('/api/v1/me').expect(200);
       expect(session.body.admin).toBe(true);
+      expect(session.body.avatarUrl).toBe('https://lh3.googleusercontent.com/a/synthetic-avatar');
       expect(tokenMock).toHaveBeenCalled();
       expect(verifyMock).toHaveBeenCalledWith({ idToken: 'synthetic-id-token', audience: clientId });
 
@@ -277,6 +279,13 @@ describe('platform over HTTP and PostgreSQL', () => {
       expect(loginCb.headers.location).toBe('/');
       const memberSession = await otherBrowser.get('/api/v1/me').expect(200);
       expect(memberSession.body.id).toBe(invited.rows[0].id);
+      expect(memberSession.body.avatarUrl).toBe('https://lh3.googleusercontent.com/a/synthetic-avatar');
+
+      // User can edit own profile details via PATCH /me
+      await as(owner, 'patch', '/me').send({ name: 'Renamed Owner', avatarUrl: 'https://example.com/avatar.png' }).expect(200);
+      const updatedMe = (await as(owner, 'get', '/me').expect(200)).body;
+      expect(updatedMe).toMatchObject({ name: 'Renamed Owner', avatarUrl: 'https://example.com/avatar.png' });
+      await as(owner, 'patch', '/me').send({ avatarUrl: 'javascript:alert(1)' }).expect(400);
     } finally {
       tokenMock.mockRestore();
       verifyMock.mockRestore();

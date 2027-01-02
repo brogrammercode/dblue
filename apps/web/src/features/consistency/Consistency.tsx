@@ -40,6 +40,7 @@ import {
   ActionMenuGroup,
   ActionMenuItem,
   ActionMenuSeparator,
+  Avatar,
   Badge,
   Button,
   Checkbox,
@@ -68,12 +69,12 @@ const TOOL_PATH = '/apps/' + TRACKER_ID;
 const LIST_FIELDS = 'id,name,status,date,owner';
 const accessLost = (error: Error | null) => error instanceof ApiError && [401, 403, 404].includes(error.status);
 
-const GITHUB_LEVEL_BG: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: 'var(--color-heatmap-0)',
-  1: 'var(--color-heatmap-1)',
-  2: 'var(--color-heatmap-2)',
-  3: 'var(--color-heatmap-3)',
-  4: 'var(--color-heatmap-4)',
+const HEATMAP_LEVEL_CLASS: Record<0 | 1 | 2 | 3 | 4, string> = {
+  0: 'bg-heatmap-0',
+  1: 'bg-heatmap-1',
+  2: 'bg-heatmap-2',
+  3: 'bg-heatmap-3',
+  4: 'bg-heatmap-4',
 };
 
 const WEEKDAY_ROWS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -130,13 +131,6 @@ function mondayOffset(firstDateIso: string) {
   return (day + 6) % 7; // Mon=0..Sun=6
 }
 
-function actorInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
 function RepeatedBadge() {
   return (
     <Badge
@@ -153,11 +147,8 @@ function ProgressBar({ percent, level }: { percent: number; level: 0 | 1 | 2 | 3
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-heatmap-0" aria-hidden="true">
       <div
-        className="h-full rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none"
-        style={{
-          width: `${Math.max(0, Math.min(100, percent))}%`,
-          backgroundColor: level === 0 ? 'transparent' : GITHUB_LEVEL_BG[level],
-        }}
+        className={`h-full rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${HEATMAP_LEVEL_CLASS[level]}`}
+        style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
       />
     </div>
   );
@@ -1099,9 +1090,7 @@ function TrackerDetail({
                 {members.map(member => (
                   <li key={member.id} className="flex items-center justify-between gap-2 py-2.5">
                     <span className="inline-flex min-w-0 items-center gap-2.5">
-                      <span aria-hidden="true" className="inline-grid size-7 shrink-0 place-items-center rounded-full border border-border bg-muted text-[11px] font-semibold text-text">
-                        {actorInitials(member.name || member.email)}
-                      </span>
+                      <Avatar src={member.avatarUrl} name={member.name || member.email} size="sm" />
                       <span className="grid min-w-0">
                         <span className="truncate text-[13px]/4 font-medium text-text">{member.name}</span>
                         <span className="truncate text-[12px]/4 text-text-muted">{member.email}</span>
@@ -1343,9 +1332,7 @@ function TrackerDetail({
       {selectedMember && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border bg-surface px-4 py-3">
           <div className="inline-flex items-center gap-3">
-            <span aria-hidden="true" className="inline-grid size-9 shrink-0 place-items-center rounded-full border border-border bg-muted text-[12px] font-semibold text-text">
-              {actorInitials(selectedMember.name || selectedMember.email)}
-            </span>
+            <Avatar src={selectedMember.avatarUrl} name={selectedMember.name || selectedMember.email} size="lg" />
             <div className="grid gap-0.5">
               <span className="text-[13.5px] font-medium text-text">{selectedMember.name}</span>
               <span className="text-[12px] text-text-muted">{selectedMember.email}</span>
@@ -1438,8 +1425,7 @@ function TrackerDetail({
                   <span
                     key={level}
                     aria-hidden="true"
-                    className="size-[11px] rounded-[2px] border border-[rgba(27,31,36,0.08)]"
-                    style={{ backgroundColor: GITHUB_LEVEL_BG[level] }}
+                    className={`size-[11px] rounded-[2px] border border-[rgba(27,31,36,0.08)] ${HEATMAP_LEVEL_CLASS[level]}`}
                   />
                 ))}
                 <span>More</span>
@@ -1463,9 +1449,7 @@ function TrackerDetail({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span aria-hidden="true" className="inline-grid size-8 shrink-0 place-items-center rounded-full border border-border bg-muted text-[11.5px] font-semibold text-text">
-                    {actorInitials(account.name || account.email)}
-                  </span>
+                  <Avatar src={account.avatarUrl} name={account.name || account.email} size="md" />
                   <div className="grid min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h2 className="truncate text-[13.5px]/5 font-semibold text-text">{account.name}</h2>
@@ -1526,9 +1510,7 @@ function TrackerDetail({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span aria-hidden="true" className="inline-grid size-8 shrink-0 place-items-center rounded-full border border-border bg-muted text-[11.5px] font-semibold text-text">
-                        {actorInitials(member.name || member.email)}
-                      </span>
+                      <Avatar src={member.avatarUrl} name={member.name || member.email} size="md" />
                       <div className="grid min-w-0">
                         <h2 className="truncate text-[13.5px]/5 font-semibold text-text">{member.name}</h2>
                         <span className="truncate text-[12px]/4 text-text-muted">{member.email}</span>
@@ -2003,11 +1985,9 @@ function CompactGithubGrid({
                 title={titleForCell(cell)}
                 onKeyDown={event => handleKeys(event, index)}
                 onClick={() => onSelectDay(cell.date)}
-                style={{
-                  backgroundColor: cell.locked ? '#f4f5f7' : GITHUB_LEVEL_BG[cell.level],
-                }}
                 className={[
                   'relative grid size-[18px] cursor-pointer place-items-center rounded-[3px] border p-0 transition-transform hover:scale-110 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                  cell.locked ? 'bg-canvas' : HEATMAP_LEVEL_CLASS[cell.level],
                   isToday
                     ? 'border-primary ring-1 ring-primary/40'
                     : isFuture
@@ -2134,8 +2114,7 @@ function MonthlyCalendar({
               <span
                 key={level}
                 aria-hidden="true"
-                className="size-[11px] rounded-[2px] border border-[rgba(27,31,36,0.08)]"
-                style={{ backgroundColor: GITHUB_LEVEL_BG[level] }}
+                className={`size-[11px] rounded-[2px] border border-[rgba(27,31,36,0.08)] ${HEATMAP_LEVEL_CLASS[level]}`}
               />
             ))}
             <span>More</span>
