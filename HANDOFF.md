@@ -1,5 +1,11 @@
 # Handoff
 
+## Shadcn migration
+
+- `SHADCN-01` in [MASTER_PLAN.md](MASTER_PLAN.md) is approved at G1, G2, and G3 in autonomous mode. `DBL-T-008` through `DBL-T-010` are verified locally under `DBL-TC-006`. The owner authorized pushing the migration to `main` and merging it to production `master` on 2027-01-02. Check the Web and Admin Vercel deployments and same-origin health routes after merge. If the release breaks either frontend, recover by restoring its previous known-good Vercel deployment or reverting the release commit. No database migration is involved. Live Google verification remains outstanding.
+
+## Platform release
+
 - Active plan: G3-DRAFT-01, authorized autonomous mode. G1, G2 and G3 approved.
 - Local tasks DBL-T-001 through DBL-T-005 are verified. The owner confirmed both Google accounts work. DBL-T-006 awaits hosted preview validation.
 - Branch strategy approved by the owner: `main` for development and hosted previews, `master` for default and production releases. The original staging commit `3d3a708` is preserved in `main` history. Production merge and deployment remain separately authorized.

@@ -9,5 +9,8 @@
 | DBL-T-005 | Cross-app verification | DBL-T-002 through DBL-T-004 | VERIFIED | DBL-TC-002 through DBL-TC-004 · local identity, tracker isolation, runtime settings, and browser checks passed. Hosted validation is DBL-T-006. |
 | DBL-T-006 | Vercel staging | DBL-T-005 and owner connection | BLOCKED | DBL-TC-005 |
 | DBL-T-007 | Web and admin consistency fix | Approved Tailwind design standard | VERIFIED | Tailwind builds and browser regression checks in TEST_REPORT.md |
+| DBL-T-008 | Shared shadcn foundation | SHADCN-01 G2 and G3 | VERIFIED | Both app builds and type checks passed with the shared registry and theme. |
+| DBL-T-009 | Web and Admin migration | DBL-T-008 | VERIFIED | Both apps compile. Source review traced feature controls to the shared catalogue and provider exception. |
+| DBL-T-010 | UI regression verification | DBL-T-009 | VERIFIED | DBL-TC-006 records local static, unit, browser, and automated accessibility checks. |
 
 The [approved implementation plan](brainstorming/17-g3-implementation-plan-draft.md) defines scope and phase gates. The tracker API and frontend were verified using the approved identity contract and synthetic sessions so their independent checks could advance while live provider access remained pending. [Test evidence](TEST_REPORT.md)

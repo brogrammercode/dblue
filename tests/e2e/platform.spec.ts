@@ -65,7 +65,18 @@ test('two users check in on the same date with separate heatmaps', async ({ brow
     await expect(member.page.getByLabel('Selected date')).not.toHaveValue(selectedDate);
     await currentDay.press('End');
     await expect(member.page.getByLabel('Selected date')).toHaveValue(selectedDate);
-    await owner.page.getByRole('button', { name: 'Check in', exact: true }).click();
+    let releaseCheckIn = () => {};
+    const checkInGate = new Promise<void>(resolve => { releaseCheckIn = resolve; });
+    await owner.page.route('**/check-ins/*', async route => {
+      await checkInGate;
+      await route.continue();
+    }, { times: 1 });
+    const checkIn = owner.page.getByRole('button', { name: 'Check in', exact: true });
+    try {
+      await checkIn.click();
+      await expect(checkIn).toBeDisabled();
+      await expect(checkIn.locator('[data-slot="spinner"]')).toBeVisible();
+    } finally { releaseCheckIn(); }
     await expect(owner.page.getByRole('button', { name: 'Undo check-in' })).toBeVisible();
     let revisitFetches = 0;
     owner.page.on('request', request => { if (request.url().endsWith('/heatmap')) revisitFetches++; });
@@ -104,6 +115,12 @@ test('admin can save and restore a setting while an ordinary member is denied', 
     const setting = admin.page.getByLabel('Parallel requests');
     await expect(setting).toBeVisible();
     expect((await new AxeBuilder({ page: admin.page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
+    const trackerEnabled = admin.page.getByRole('checkbox', { name: 'Enable Consistency Tracker' });
+    const wasEnabled = await trackerEnabled.isChecked();
+    await trackerEnabled.press('Space');
+    await expect(trackerEnabled).toBeChecked({ checked: !wasEnabled });
+    await admin.page.getByRole('button', { name: 'Discard draft' }).click();
+    await expect(trackerEnabled).toBeChecked({ checked: wasEnabled });
     const initial = await setting.inputValue();
     await setting.fill(initial === '3' ? '2' : '3');
     await setting.locator('xpath=ancestor::form').getByRole('button', { name: 'Save', exact: true }).click();

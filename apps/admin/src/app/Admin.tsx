@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, type Account, type Audit, type Bootstrap, type Page, type Setting } from '@dblue/api-client';
 import { QUERY_KEYS, SETTING_KEYS } from '@dblue/constants';
-import { Alert, Button, GoogleButton, Panel, Skeleton } from '@dblue/ui';
+import { Alert, Badge, Button, Checkbox, GoogleButton, InputField, Item, Label, Panel, Skeleton } from '@dblue/ui';
 
 export function Admin() {
   const cache = useQueryClient();
@@ -34,10 +34,10 @@ export function Admin() {
   const identity = session.data;
   if (!identity.admin) return <main className="mx-auto w-full max-w-[1248px] px-4 py-5 md:p-8"><Panel title="Access denied"><p>This account cannot access Dblue Admin.</p><Button pending={logout.isPending} onClick={() => logout.mutate()}>Sign out</Button>{logout.error && <Alert>{logout.error.message}</Alert>}</Panel></main>;
   return <div className="grid min-h-screen grid-cols-1 md:grid-cols-[192px_minmax(0,1fr)]">
-    <nav aria-label="Administration" className="flex flex-wrap gap-2 bg-rail p-2 md:grid md:content-start md:p-4 [&_a]:rounded-lg [&_a]:px-3 [&_a]:py-2 [&_a:hover]:bg-hover">
-      <Link to="/manage/settings">Settings</Link>
-      <Link to="/manage/audit">Audit history</Link>
-      <Link to="/manage/access">Access</Link>
+    <nav aria-label="Administration" className="flex flex-wrap gap-2 bg-rail p-2 md:grid md:content-start md:p-4 [&_a[aria-current]]:bg-selected">
+      <Button asChild variant="ghost" className="justify-start"><NavLink to="/manage/settings">Settings</NavLink></Button>
+      <Button asChild variant="ghost" className="justify-start"><NavLink to="/manage/audit">Audit history</NavLink></Button>
+      <Button asChild variant="ghost" className="justify-start"><NavLink to="/manage/access">Access</NavLink></Button>
     </nav>
     <div>
       <header className="flex min-h-14 items-center justify-between gap-3 border-b border-border bg-surface px-6 py-2"><strong>Dblue Admin</strong><div className="flex flex-wrap items-center gap-2"><span className="text-text-muted">{window.location.hostname}</span><Button variant="secondary" pending={logout.isPending} onClick={() => logout.mutate()}>Sign out</Button></div></header>
@@ -99,9 +99,9 @@ function Identity({ setup, clientId, onDone }: { setup: boolean; clientId: strin
   };
   return <Panel title={setup ? 'Set up the first administrator' : 'Sign in to Admin'}>
     {setup && !proposal && <form className="grid gap-4" onSubmit={configure}>
-      <label>Google client ID <input required name="clientId" defaultValue={setupFields.clientId} /></label>
-      <label>Allowed origins, separated by commas <input required name="origins" defaultValue={setupFields.origins} /></label>
-      <label>One-time setup secret <input required type="password" name="setupToken" autoComplete="off" /></label>
+      <InputField label="Google client ID" required name="clientId" defaultValue={setupFields.clientId} />
+      <InputField label="Allowed origins, separated by commas" required name="origins" defaultValue={setupFields.origins} />
+      <InputField label="One-time setup secret" required type="password" name="setupToken" autoComplete="off" />
       <Button type="submit">Continue to Google</Button>
     </form>}
     {effectiveId && challenge.isPending && <Skeleton rows={1} />}
@@ -140,6 +140,7 @@ function Settings({ accountId }: { accountId: string }) {
 }
 
 function SettingEditor({ item, onSave }: { item: Setting; onSave: (value: unknown, revision: number) => Promise<void> }) {
+  const fieldId = useId();
   const [draft, setDraft] = useState<{ value: unknown; revision: number }>();
   const value = draft?.value ?? item.value;
   const write = useMutation({
@@ -149,12 +150,14 @@ function SettingEditor({ item, onSave }: { item: Setting; onSave: (value: unknow
   const change = (value: unknown) => setDraft(previous => ({ value, revision: previous?.revision ?? item.revision }));
   const canEdit = item.key !== SETTING_KEYS.GOOGLE_CLIENT_ID;
   return <form className="grid max-w-[640px] gap-4 border-t border-border py-3" onSubmit={event => { event.preventDefault(); write.mutate(); }}>
-    {typeof value === 'boolean' ? <label><input type="checkbox" checked={value} onChange={event => change(event.target.checked)} />{item.label}</label> :
-    <label>{item.label}<input
+    {typeof value === 'boolean' ? <div className="flex min-h-9 items-center gap-3">
+      <Checkbox id={fieldId} checked={value} onCheckedChange={checked => change(checked === true)} />
+      <Label htmlFor={fieldId}>{item.label}</Label>
+    </div> : <InputField label={item.label}
       value={Array.isArray(value) ? value.join(', ') : typeof value === 'number' || typeof value === 'string' ? value : ''}
       type={typeof item.value === 'number' ? 'number' : 'text'} readOnly={!canEdit}
       onChange={event => change(Array.isArray(item.value) ? event.target.value.split(',').map(value => value.trim()) : typeof item.value === 'number' ? event.currentTarget.valueAsNumber : event.target.value)}
-    /></label>}
+    />}
     <div className="flex flex-wrap items-center gap-2">
       <small className="text-text-muted">Revision {item.revision}{write.isSuccess && !draft ? ' · Saved' : ''}</small>
       {canEdit && <Button type="submit" disabled={!draft || draft.revision !== item.revision} pending={write.isPending}>Save</Button>}
@@ -196,8 +199,10 @@ function AuditHistory({ accountId }: { accountId: string }) {
     {history.isPending && <Skeleton />}
     {history.error && <Alert>{history.error.message} <Button variant="secondary" onClick={() => { if (isFetchNextPageError) void fetchNextPage(); else void history.refetch(); }}>Retry</Button></Alert>}
     {history.isSuccess && !items.length && <p>No changes recorded yet.</p>}
-    <ul className="m-0 list-none p-0 [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2 [&>li]:border-b [&>li]:border-border [&>li]:py-3">{items.map(item => <li key={item.id}><div><strong>{item.action}</strong> · {item.target}<p className="text-text-muted">{item.actor} · {new Date(item.at).toLocaleString()}</p></div>
-      {item.action === 'setting.update' && <Button variant="secondary" onClick={() => { setSelected(item); restore.reset(); }}>Review restore</Button>}</li>)}</ul>
+    <ul className="grid list-none gap-1">{items.map(item => <Item asChild key={item.id} variant="outline" className="justify-between"><li>
+      <div><strong>{item.action}</strong> · {item.target}<p className="text-text-muted">{item.actor} · {new Date(item.at).toLocaleString()}</p></div>
+      {item.action === 'setting.update' && <Button variant="secondary" onClick={() => { setSelected(item); restore.reset(); }}>Review restore</Button>}
+    </li></Item>)}</ul>
     {selected && <Panel title="Restore previous setting">
       <p>Restore {selected.target} to <code>{JSON.stringify(selected.details.previous)}</code>?</p>
       <div className="flex flex-wrap items-center gap-2"><Button pending={restore.isPending} onClick={() => restore.mutate(selected)}>Restore setting</Button><Button variant="ghost" onClick={() => setSelected(undefined)}>Cancel</Button></div>
@@ -216,10 +221,10 @@ function Access() {
   });
   return <><h1>Access</h1><Panel title="Admit a Google account">
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); invite.mutate(); }}>
-      <label>Google account email <input type="email" value={email} onChange={event => setEmail(event.target.value)} required /></label>
+      <InputField label="Google account email" type="email" value={email} onChange={event => setEmail(event.target.value)} required />
       <Button type="submit" pending={invite.isPending}>Admit account</Button>
     </form>
-    {invite.isSuccess && <p role="status">Account admitted.</p>}
+    {invite.isSuccess && <Badge variant="secondary" role="status">Account admitted.</Badge>}
     {invite.error && <Alert>{invite.error.message}</Alert>}
   </Panel></>;
 }

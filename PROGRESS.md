@@ -7,3 +7,4 @@
 - G5 remains open. See [test evidence](TEST_REPORT.md).
 - The owner completed local Google first-admin setup and confirmed the second account works. Admin bootstrap remains closed and the consumed local setup token was retired. Hosted staging remains pending.
 - The owner authorized commit and push of the implementation on `staging` for manual Vercel connection.
+- SHADCN-01 migrated Web and Admin to one Dblue-themed shadcn/ui catalogue. Local verification is recorded under `DBL-TC-006`. G5 review is pending.

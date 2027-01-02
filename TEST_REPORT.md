@@ -1,5 +1,11 @@
 # Test report
 
+**DBL-TC-006 — SHADCN-01 baseline:** On `main` at `f84d99a`, `pnpm exec turbo run build lint typecheck test:unit --continue=always` passed all 13 tasks, including four unit tests. Baseline browser tests were not run. The Docker engine was unavailable during initial inspection, and the browser suite needs the isolated local test database.
+
+**DBL-TC-006 — SHADCN-01 implementation:** On the `main` working tree, the frozen install, all 13 build/lint/typecheck/unit tasks, shared UI typecheck, targeted ESLint, and `git diff --check` passed. Source review found no raw controls in app features and confirmed provider-owned Google sign-in. Docker PostgreSQL was available for the migration checks. The browser suite exposed a changed character in the refresh message, which was corrected and verified across Chrome, Edge, and compact Chrome. A later full run passed eight cases and reached the Chrome tracker test's 30-second limit after the flow assertions. The affected case was retried in isolation.
+
+**DBL-TC-006 — Targeted rerun:** `pnpm test:e2e --project=chrome --grep 'two users check in' --timeout=60000` passed the remaining case in 16.7 seconds. Together the final runs covered all nine Chrome, Edge, and compact browser cases, including automated axe checks, independent heatmaps, keyboard selection, pending spinner, keyboard checkbox activation, cache refresh, and settings restoration. Tests used synthetic sessions. Live Google sign-in, manual assistive-technology testing, and hosted deployment were not run for this change.
+
 Environment: Windows, Node 24.22.1, pnpm 11.22.0, Docker PostgreSQL 17; `master` at baseline `3e19d81` with uncommitted implementation changes. Tests use synthetic records and an isolated `dblue_test` database.
 
 | Check | Status | Observed evidence |

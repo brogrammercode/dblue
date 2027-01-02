@@ -43,3 +43,19 @@ Keep schedules, reminders, numeric habit targets, public profiles, third-party t
 - **G2 approved.** The owner approved [G2-DRAFT-01](brainstorming/16-g2-architecture-proposal.md), including owner-managed membership and private member progress. See [ARCHITECTURE.md](ARCHITECTURE.md).
 - **G3 approved.** The owner authorized autonomous implementation of [G3-DRAFT-01](brainstorming/17-g3-implementation-plan-draft.md). Track execution in [TASKS.md](TASKS.md).
 - Local platform and tracker verification, including the owner's confirmation that both Google accounts work, is recorded in [TEST_REPORT.md](TEST_REPORT.md). Owner-connected Vercel staging and G5 sign-off remain open.
+
+## Shadcn UI migration plan
+
+**Revision `SHADCN-01` · 2027-01-02.** The repository owner approved `DBL-REQ-011` at G1, then approved the shared component architecture at G2 and this exact autonomous plan at G3 on 2027-01-02. Production deployment is outside the approved scope.
+
+**`DBL-REQ-011` acceptance.** Every platform-owned UI control, surface, and feedback pattern in Web and Admin comes from the shared shadcn/ui catalogue or is composed from it. Semantic HTML provides structure. The Google provider renders its official sign-in control inside the shared UI. Existing Dblue theme tokens, responsive behavior, session and data flows, button pending indicators, and check-in heatmap keyboard behavior pass regression checks.
+
+**Approved architecture (G2).** Keep official shadcn registry sources in `packages/ui` with matching Vite workspace CLI configuration. Map shadcn semantic roles to the existing Tailwind 4 tokens. Use the shared catalogue for controls, form fields, cards, navigation, feedback, and loading. Compose the tracker heatmap from shared buttons and a semantic calendar layout, preserving its keyboard behavior. The alternatives were app-local catalogues and wholesale replacement of the theme. The shared catalogue keeps the two apps consistent and retains the approved visual identity. API contracts, data storage, and deployment are outside scope.
+
+| Phase and task | Dependency | Exit criteria |
+| --- | --- | --- |
+| Foundation · `DBL-T-008` | G2 and G3 | Install the shared registry components, align theme tokens, and pass Web and Admin build and type checks. |
+| Screen migration · `DBL-T-009` | `DBL-T-008` | Replace bespoke controls, navigation, forms, feedback, loading and heatmap controls across both apps. Audit direct controls and verify the approved exceptions. |
+| Verification · `DBL-T-010` | `DBL-T-009` | Run lint, typecheck, builds, unit and browser regression checks. Verify desktop and compact layouts, axe checks, keyboard access and pending/fresh/stale UI. Record actual evidence, then request G5 sign-off. |
+
+**Approved execution (G3).** Autonomous through the three phases, verifying before advancing at G4. Keep edits locally reviewable and exclude production deployment. If a component swap regresses a flow, stop that phase and correct the migration before continuing. Revert only the related UI changes if needed.
